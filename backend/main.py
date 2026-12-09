@@ -397,6 +397,16 @@ class UpdatePassword(BaseModel):
     new_password: str
     otp_code: str
 
+ALLOWED_MONITOR_TYPES = {"http", "head", "tcp", "dns", "smtp", "ssh", "ping", "push"}
+
+
+def _normalize_monitor_type(value: str) -> str:
+    normalized = (value or "").lower().strip()
+    if normalized not in ALLOWED_MONITOR_TYPES:
+        raise ValueError(f"Monitor type must be one of: {', '.join(sorted(ALLOWED_MONITOR_TYPES))}")
+    return normalized
+
+
 class ServerCreate(BaseModel):
     hostname: str
     server_role: str
@@ -411,15 +421,26 @@ class ServerCreate(BaseModel):
 
     @validator("type")
     def validate_monitor_type(cls, value):
-        allowed = {"http", "head", "tcp", "dns", "smtp", "ssh", "ping", "push"}
-        normalized = value.lower().strip()
-        if normalized not in allowed:
-            raise ValueError(f"Monitor type must be one of: {', '.join(sorted(allowed))}")
-        return normalized
+        return _normalize_monitor_type(value)
 
 class ServerUpdate(BaseModel):
     is_active: Optional[int] = None
     anomaly_alerts_enabled: Optional[bool] = None
+    hostname: Optional[str] = None
+    server_role: Optional[str] = None
+    target_address: Optional[str] = None
+    type: Optional[str] = None
+    port: Optional[int] = None
+    expected_status_code: Optional[int] = None
+    heartbeat_interval_seconds: Optional[int] = None
+    record_type: Optional[str] = None
+    notification_channel_ids: Optional[list[int]] = None
+
+    @validator("type")
+    def validate_monitor_type(cls, value):
+        if value is None:
+            return None
+        return _normalize_monitor_type(value)
 
 class NotificationChannelCreate(BaseModel):
     channel_type: str
@@ -1189,6 +1210,14 @@ def serialize_server_summary(db: Session, s: Server) -> dict:
                 "ai_suggested_action": open_incident.ai_suggested_action,
             }
 
+    channel_ids = [
+        row[0]
+        for row in db.query(NotificationChannel.id)
+        .filter(NotificationChannel.server_id == s.server_id, NotificationChannel.user_id == s.user_id)
+        .order_by(NotificationChannel.id.asc())
+        .all()
+    ]
+
     return {
         "server_id": s.server_id,
         "user_id": s.user_id,
@@ -1203,6 +1232,7 @@ def serialize_server_summary(db: Session, s: Server) -> dict:
         "port": s.port,
         "expected_status_code": s.expected_status_code or 200,
         "heartbeat_interval_seconds": s.heartbeat_interval_seconds,
+        "dns_record_type": s.dns_record_type or "A",
         "last_heartbeat_at": s.last_heartbeat_at,
         "telemetry": telemetry,
         "last_checked_at": latest.timestamp if latest else None,
@@ -1211,7 +1241,38 @@ def serialize_server_summary(db: Session, s: Server) -> dict:
         "recent_anomaly_count": recent_anomaly_count,
         "anomaly_score": getattr(latest, "anomaly_score", None) if latest_is_anomaly else None,
         "active_incident": active_incident_payload,
+        "notification_channel_ids": channel_ids,
     }
+
+
+def _validate_monitor_target(monitor_type: str, raw_target: str) -> str:
+    if monitor_type in {"http", "head"}:
+        try:
+            validated_target = validate_and_resolve_target(raw_target)
+            return validated_target.original_url
+        except UnsafeTargetError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    target_address = (raw_target or "").strip()
+    if not target_address or any(char in target_address for char in "\r\n/\\"):
+        raise HTTPException(status_code=400, detail="Invalid monitor target")
+    return target_address
+
+
+def _validate_monitor_params(
+    monitor_type: str,
+    port: Optional[int],
+    expected_status_code: Optional[int],
+    heartbeat_interval_seconds: Optional[int],
+) -> None:
+    if monitor_type in {"tcp", "ssh", "smtp"}:
+        if port is None or port < 1 or port > 65535:
+            raise HTTPException(status_code=400, detail="TCP port must be between 1 and 65535")
+    if monitor_type in {"http", "head"} and expected_status_code is not None:
+        if expected_status_code < 100 or expected_status_code > 599:
+            raise HTTPException(status_code=400, detail="Expected status code must be between 100 and 599")
+    if monitor_type == "push":
+        if heartbeat_interval_seconds is None or heartbeat_interval_seconds < 5:
+            raise HTTPException(status_code=400, detail="Heartbeat interval must be at least 5 seconds")
 
 
 @app.get("/servers")
@@ -1222,20 +1283,15 @@ def get_servers(current_user_id: int = Depends(get_current_user), db: Session = 
 @app.post("/servers")
 def add_server(server: ServerCreate, current_user_id: int = Depends(get_current_user), db: Session = Depends(get_db)):
     monitor_type = server.type.lower()
-    if monitor_type in {"http", "head"}:
-        try:
-            validated_target = validate_and_resolve_target(server.target_address)
-            target_address = validated_target.original_url
-        except UnsafeTargetError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-    else:
-        target_address = server.target_address.strip()
-        if not target_address or any(char in target_address for char in "\r\n/\\"):
-            raise HTTPException(status_code=400, detail="Invalid monitor target")
+    clean_hostname = server.hostname.strip()
+    if not clean_hostname:
+        raise HTTPException(status_code=400, detail="Monitor name is required")
+    _validate_monitor_params(monitor_type, server.port, server.expected_status_code, server.heartbeat_interval_seconds)
+    target_address = _validate_monitor_target(monitor_type, server.target_address)
 
     new_server = Server(
         user_id=current_user_id,
-        hostname=server.hostname.strip(),
+        hostname=clean_hostname,
         server_role=server.server_role.strip(),
         target_address=target_address,
         monitor_type=monitor_type,
@@ -1271,13 +1327,85 @@ def add_server(server: ServerCreate, current_user_id: int = Depends(get_current_
     }
 
 @app.put("/servers/{server_id}")
+@app.patch("/servers/{server_id}")
 def update_server(server_id: int, server: ServerUpdate, current_user_id: int = Depends(get_current_user), db: Session = Depends(get_db)):
     server_obj = db.query(Server).filter(Server.server_id == server_id, Server.user_id == current_user_id).first()
     if not server_obj:
         raise HTTPException(status_code=404, detail="Server not found")
 
+    provided = _provided_fields(server)
+    previous_target = server_obj.target_address
+    previous_type = (server_obj.monitor_type or "http").lower()
+    previous_port = server_obj.port
+
+    next_type = (server.type or previous_type).lower()
+    next_target_raw = server.target_address if "target_address" in provided and server.target_address is not None else server_obj.target_address
+    next_port = server.port if "port" in provided else server_obj.port
+    next_expected_code = server.expected_status_code if "expected_status_code" in provided else server_obj.expected_status_code
+    next_heartbeat = server.heartbeat_interval_seconds if "heartbeat_interval_seconds" in provided else server_obj.heartbeat_interval_seconds
+
+    if "hostname" in provided:
+        clean_hostname = (server.hostname or "").strip()
+        if not clean_hostname:
+            raise HTTPException(status_code=400, detail="Monitor name is required")
+        server_obj.hostname = clean_hostname
+
+    if "server_role" in provided and server.server_role is not None:
+        server_obj.server_role = server.server_role.strip() or f"{next_type.upper()} monitor"
+
+    if any(field in provided for field in ("type", "target_address", "port", "expected_status_code", "heartbeat_interval_seconds")):
+        _validate_monitor_params(next_type, next_port, next_expected_code, next_heartbeat)
+
+    if any(field in provided for field in ("type", "target_address")):
+        validated_target = _validate_monitor_target("push" if next_type == "push" else next_type, "push" if next_type == "push" else next_target_raw)
+        server_obj.target_address = validated_target
+
+    if "type" in provided and server.type is not None:
+        server_obj.monitor_type = next_type
+        if next_type == "push" and not server_obj.push_token:
+            server_obj.push_token = secrets.token_urlsafe(32)
+
+    if "port" in provided:
+        server_obj.port = next_port
+
+    if "expected_status_code" in provided and server.expected_status_code is not None:
+        server_obj.expected_status_code = server.expected_status_code
+
+    if "heartbeat_interval_seconds" in provided:
+        server_obj.heartbeat_interval_seconds = next_heartbeat
+
+    if "record_type" in provided and server.record_type is not None:
+        server_obj.dns_record_type = server.record_type.strip().upper() or "A"
+
     if server.anomaly_alerts_enabled is not None:
         server_obj.anomaly_alerts_enabled = bool(server.anomaly_alerts_enabled)
+
+    if "notification_channel_ids" in provided and server.notification_channel_ids is not None:
+        requested_ids = {int(cid) for cid in server.notification_channel_ids}
+        if requested_ids:
+            owned_channels = (
+                db.query(NotificationChannel)
+                .filter(
+                    NotificationChannel.user_id == current_user_id,
+                    NotificationChannel.id.in_(requested_ids),
+                )
+                .all()
+            )
+            if len(owned_channels) != len(requested_ids):
+                raise HTTPException(status_code=404, detail="One or more notification channels were not found for this account")
+            for ch in owned_channels:
+                ch.server_id = server_id
+        currently_pinned = (
+            db.query(NotificationChannel)
+            .filter(
+                NotificationChannel.user_id == current_user_id,
+                NotificationChannel.server_id == server_id,
+            )
+            .all()
+        )
+        for ch in currently_pinned:
+            if ch.id not in requested_ids:
+                ch.server_id = None
 
     if server.is_active is not None:
         server_obj.is_active = server.is_active
@@ -1289,11 +1417,19 @@ def update_server(server_id: int, server: ServerUpdate, current_user_id: int = D
 
     db.commit()
     db.refresh(server_obj)
-    return {
-        "message": "Server updated",
-        "is_active": server_obj.is_active,
-        "anomaly_alerts_enabled": bool(server_obj.anomaly_alerts_enabled),
-    }
+
+    target_changed = (
+        server_obj.target_address != previous_target
+        or (server_obj.monitor_type or "http").lower() != previous_type
+        or server_obj.port != previous_port
+    )
+    if target_changed:
+        anomaly_detector.invalidate(server_id)
+        consecutive_anomalies.pop(server_id, None)
+        last_anomaly_alert_at.pop(server_id, None)
+
+    summary = serialize_server_summary(db, server_obj)
+    return {**summary, "message": "Server updated"}
 
 @app.api_route("/api/monitors/push/{push_token}", methods=["GET", "POST"])
 def push_monitor_heartbeat(push_token: str, db: Session = Depends(get_db)):

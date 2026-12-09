@@ -29,6 +29,7 @@ import {
   Cpu,
   HardDrive,
   Clock,
+  Pencil,
   Trash2,
   Copy,
   Check,
@@ -664,7 +665,7 @@ const formatHistoryTick = (unixTime, hours) => {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
-function ServerCard({ server, onDelete, onToggleAnomalyAlerts }) {
+function ServerCard({ server, onDelete, onEdit, onToggleAnomalyAlerts }) {
   const [history, setHistory] = useState([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const endTime = new Date().getTime();
@@ -759,18 +760,34 @@ function ServerCard({ server, onDelete, onToggleAnomalyAlerts }) {
             </CardDescription>
           </div>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(server.server_id);
-            }}
-            className="text-neutral-400 hover:text-red-600 h-8 w-8"
-            title="Delete monitor"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1 shrink-0">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (onEdit) onEdit(server);
+              }}
+              className="text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-50 h-8 w-8"
+              title="Edit monitor"
+              aria-label="Edit monitor"
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(server.server_id);
+              }}
+              className="text-neutral-400 hover:text-red-600 h-8 w-8"
+              title="Delete monitor"
+              aria-label="Delete monitor"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </CardHeader>
 
@@ -1131,6 +1148,7 @@ function Dashboard() {
   const [servers, setServers] = useState([]);
   const [copied, setCopied] = useState(false);
   const [isMonitorModalOpen, setIsMonitorModalOpen] = useState(false);
+  const [editingServer, setEditingServer] = useState(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [protocolFilter, setProtocolFilter] = useState('all');
@@ -1482,6 +1500,7 @@ function Dashboard() {
                 key={server.server_id}
                 server={server}
                 onDelete={deleteServer}
+                onEdit={(srv) => setEditingServer(srv)}
                 onToggleAnomalyAlerts={toggleAnomalyAlerts}
               />
             ))}
@@ -1495,6 +1514,24 @@ function Dashboard() {
           authFetch={authFetch}
           onClose={() => setIsMonitorModalOpen(false)}
           onCreated={() => fetchServers()}
+        />
+      )}
+
+      {editingServer && (
+        <AddMonitorModal
+          key={editingServer.server_id}
+          apiBase={apiBase}
+          authFetch={authFetch}
+          initialMonitor={editingServer}
+          onClose={() => setEditingServer(null)}
+          onUpdated={(updated) => {
+            setServers((prev) =>
+              prev.map((s) =>
+                String(s.server_id) === String(updated.server_id) ? updated : s
+              )
+            );
+            fetchServers();
+          }}
         />
       )}
     </div>
