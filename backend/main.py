@@ -15,8 +15,8 @@ import socket
 import ssl
 import secrets
 import smtplib
-import secrets
 import logging
+import time
 import uuid
 import json
 from email.mime.text import MIMEText
@@ -28,9 +28,21 @@ import httpx
 try:
     # Supports `uvicorn main:app` when /app is the backend directory.
     from checkers import check_http, check_tcp, check_dns, check_ping
+    from services.anomaly_detector import (
+        anomaly_detector,
+        extract_baseline_samples_from_rows,
+        extract_latency_ms,
+    )
+    from services.ai_triage import triage_incident
 except ModuleNotFoundError:
     # Supports package imports such as `backend.main` from the project root.
     from .checkers import check_http, check_tcp, check_dns, check_ping
+    from .services.anomaly_detector import (
+        anomaly_detector,
+        extract_baseline_samples_from_rows,
+        extract_latency_ms,
+    )
+    from .services.ai_triage import triage_incident
 from dotenv import load_dotenv
 from sqlalchemy.orm import Session
 from sqlalchemy import text, delete
@@ -52,7 +64,7 @@ AGENT_AUTH_TOKEN = require_environment_variable("AGENT_AUTH_TOKEN")
 JWT_SECRET_KEY = require_environment_variable("JWT_SECRET_KEY")
 ALLOWED_ORIGINS_RAW = require_environment_variable("ALLOWED_ORIGINS")
 
-from database import engine, init_db, get_db, SessionLocal, User, OTPCode, Server, NotificationChannel, HealthCheck, MetricRaw, MetricHourly
+from database import engine, init_db, get_db, SessionLocal, User, OTPCode, Server, NotificationChannel, HealthCheck, MetricRaw, MetricHourly, Incident
 from cors_config import CorsConfigurationError, normalize_origin, parse_allowed_origins
 from target_security import UnsafeTargetError, validate_and_resolve_target
 from auth_security import InMemoryRateLimiter, validate_password_policy
@@ -336,20 +348,7 @@ async def websocket_endpoint(websocket: WebSocket):
         db = SessionLocal()
         try:
             servers = db.query(Server).filter(Server.user_id == user_id).all()
-            server_payload = [
-                {
-                    "server_id": s.server_id,
-                    "user_id": s.user_id,
-                    "hostname": s.hostname,
-                    "server_role": s.server_role,
-                    "target_address": s.target_address,
-                    "active_connections": s.active_connections,
-                    "is_active": s.is_active,
-                    "ssl_expiry_date": s.ssl_expiry_date,
-                    "ssl_days_remaining": s.ssl_days_remaining
-                }
-                for s in servers
-            ]
+            server_payload = [serialize_server_summary(db, s) for s in servers]
             await websocket.send_json({
                 "type": "INITIAL_STATE",
                 "servers": server_payload,
@@ -408,6 +407,7 @@ class ServerCreate(BaseModel):
     expected_status_code: int = 200
     heartbeat_interval_seconds: Optional[int] = None
     record_type: Optional[str] = "A"
+    anomaly_alerts_enabled: bool = True
 
     @validator("type")
     def validate_monitor_type(cls, value):
@@ -418,7 +418,8 @@ class ServerCreate(BaseModel):
         return normalized
 
 class ServerUpdate(BaseModel):
-    is_active: int
+    is_active: Optional[int] = None
+    anomaly_alerts_enabled: Optional[bool] = None
 
 class NotificationChannelCreate(BaseModel):
     channel_type: str
@@ -499,7 +500,10 @@ def send_alert_email(to_email: str, alert_data: dict):
         status_str = alert_data.get("status", "UNKNOWN")
         alert_type = alert_data.get("alert_type", "STATE_TRANSITION")
         is_ssl = alert_type == "SSL_EXPIRATION_WARNING"
+        is_anomaly = alert_type == "ANOMALY_DEGRADATION"
         is_down = status_str == "DOWN"
+        ai_summary = alert_data.get("ai_summary")
+        ai_suggested_action = alert_data.get("ai_suggested_action")
         
         if is_ssl:
             status_color = "#f59e0b"
@@ -514,10 +518,38 @@ def send_alert_email(to_email: str, alert_data: dict):
             """
             title_html = f"SSL Certificate Expiring Soon for '{hostname}'"
             text_content = f"PulseWatch SSL Alert: Server '{hostname}' certificate expires in {alert_data.get('ssl_days_remaining')} day(s) on {alert_data.get('ssl_expiry_date')}.\nTarget: {alert_data.get('target_address', 'N/A')}\nTimestamp: {alert_data.get('timestamp', '')}\n"
+        elif is_anomaly:
+            status_color = "#f59e0b"
+            badge_text = "DEGRADED / ANOMALY DETECTED"
+            subject_str = f"PulseWatch [DEGRADED]: Anomaly detected on {hostname}"
+            detail_html = f"""
+                <div style="margin-bottom: 6px;"><strong style="color: #94a3b8;">Hostname:</strong> {hostname}</div>
+                <div style="margin-bottom: 6px;"><strong style="color: #94a3b8;">Role:</strong> {alert_data.get('server_role', 'Server')}</div>
+                <div style="margin-bottom: 6px;"><strong style="color: #94a3b8;">Target Address:</strong> {alert_data.get('target_address', 'N/A')}</div>
+                <div style="margin-bottom: 6px;"><strong style="color: #94a3b8;">Status:</strong> <span style="color: {status_color}; font-weight: bold;">{status_str}</span></div>
+                <div style="margin-bottom: 6px;"><strong style="color: #94a3b8;">Reason:</strong> <span style="color: {status_color}; font-weight: bold;">{alert_data.get('reason') or 'Anomalous latency detected'}</span></div>
+                <div><strong style="color: #94a3b8;">Timestamp:</strong> {alert_data.get('timestamp', '')}</div>
+            """
+            title_html = f"Silent Degradation Detected on '{hostname}'"
+            text_content = f"PulseWatch Anomaly Warning: Server '{hostname}' is experiencing anomalous latency.\nTarget: {alert_data.get('target_address', 'N/A')}\nReason: {alert_data.get('reason') or 'Anomalous latency detected'}\nTimestamp: {alert_data.get('timestamp', '')}\n"
         elif is_down:
             status_color = "#ef4444"
             badge_text = "CRITICAL ALERT"
             subject_str = f"PulseWatch [{status_str}]: Server {hostname} is {status_str}"
+            ai_html = ""
+            ai_text = ""
+            if ai_summary or ai_suggested_action:
+                ai_html = f"""
+                <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #334155;">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; margin-bottom: 6px;">AI Triage &middot; NVIDIA NIM</div>
+                    {f'<div style="margin-bottom: 4px;"><strong style="color: #94a3b8;">Root Cause:</strong> {ai_summary}</div>' if ai_summary else ''}
+                    {f'<div><strong style="color: #94a3b8;">Next Step:</strong> {ai_suggested_action}</div>' if ai_suggested_action else ''}
+                </div>
+                """
+                if ai_summary:
+                    ai_text += f"AI Root Cause: {ai_summary}\n"
+                if ai_suggested_action:
+                    ai_text += f"AI Suggested Action: {ai_suggested_action}\n"
             detail_html = f"""
                 <div style="margin-bottom: 6px;"><strong style="color: #94a3b8;">Hostname:</strong> {hostname}</div>
                 <div style="margin-bottom: 6px;"><strong style="color: #94a3b8;">Role:</strong> {alert_data.get('server_role', 'Server')}</div>
@@ -525,9 +557,10 @@ def send_alert_email(to_email: str, alert_data: dict):
                 <div style="margin-bottom: 6px;"><strong style="color: #94a3b8;">Status:</strong> <span style="color: {status_color}; font-weight: bold;">{status_str}</span></div>
                 <div style="margin-bottom: 6px;"><strong style="color: #94a3b8;">Reason:</strong> <span style="color: {status_color}; font-weight: bold;">{alert_data.get('reason') or 'Health check failed'}</span></div>
                 <div><strong style="color: #94a3b8;">Timestamp:</strong> {alert_data.get('timestamp', '')}</div>
+                {ai_html}
             """
             title_html = f"Server '{hostname}' is {status_str}"
-            text_content = f"PulseWatch Alert: Server '{hostname}' transitioned to {status_str}.\nRole: {alert_data.get('server_role', 'Server')}\nTarget: {alert_data.get('target_address', 'N/A')}\nReason: {alert_data.get('reason') or 'Health check failed'}\nTimestamp: {alert_data.get('timestamp', '')}\n"
+            text_content = f"PulseWatch Alert: Server '{hostname}' transitioned to {status_str}.\nRole: {alert_data.get('server_role', 'Server')}\nTarget: {alert_data.get('target_address', 'N/A')}\nReason: {alert_data.get('reason') or 'Health check failed'}\n{ai_text}Timestamp: {alert_data.get('timestamp', '')}\n"
         else:
             status_color = "#22c55e"
             badge_text = "RECOVERY NOTIFICATION"
@@ -614,16 +647,19 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
     status_str = alert_data.get("status", "UNKNOWN")
     alert_type = alert_data.get("alert_type", "STATE_TRANSITION")
     is_ssl = alert_type == "SSL_EXPIRATION_WARNING"
+    is_anomaly = alert_type == "ANOMALY_DEGRADATION"
     is_down = status_str == "DOWN"
     # Failure detail captured by the probe, e.g. "Connection refused" or "Expected HTTP 200, got 503".
     reason = alert_data.get("reason") or alert_data.get("error")
-    emoji = "⚠️" if is_ssl else ("🔴" if is_down else "🟢")
+    ai_summary = alert_data.get("ai_summary")
+    ai_suggested_action = alert_data.get("ai_suggested_action")
+    emoji = "⚠️" if (is_ssl or is_anomaly) else ("🔴" if is_down else "🟢")
 
     try:
         if channel_type == "email":
             await asyncio.to_thread(send_alert_email, destination, alert_data)
         elif channel_type == "discord":
-            embed_color = 16107020 if is_ssl else (15158332 if is_down else 3066993)
+            embed_color = 16107020 if (is_ssl or is_anomaly) else (15158332 if is_down else 3066993)
             fields = [
                 {"name": "Hostname", "value": hostname, "inline": True},
                 {"name": "Status", "value": status_str, "inline": True},
@@ -634,13 +670,22 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
                 fields.append({"name": "Days Left", "value": str(alert_data.get("ssl_days_remaining", "N/A")), "inline": True})
             if reason:
                 fields.append({"name": "Reason", "value": _truncate_field(reason, DISCORD_FIELD_CHAR_LIMIT), "inline": False})
+            if ai_summary:
+                fields.append({"name": "AI Root Cause", "value": _truncate_field(ai_summary, DISCORD_FIELD_CHAR_LIMIT), "inline": False})
+            if ai_suggested_action:
+                fields.append({"name": "AI Suggested Action", "value": _truncate_field(ai_suggested_action, DISCORD_FIELD_CHAR_LIMIT), "inline": False})
             fields.append({"name": "Timestamp", "value": alert_data.get("timestamp", ""), "inline": False})
             
+            embed_title = (
+                f"SSL Warning: {alert_data.get('ssl_days_remaining')} Days Left"
+                if is_ssl
+                else ("Degraded Performance: Anomaly Detected" if is_anomaly else f"Server Status: {status_str}")
+            )
             payload = {
                 "content": f"{emoji} **[PulseWatch Alert]** Server `{hostname}`: **{status_str}**!",
                 "embeds": [
                     {
-                        "title": f"SSL Warning: {alert_data.get('ssl_days_remaining')} Days Left" if is_ssl else f"Server Status: {status_str}",
+                        "title": embed_title,
                         "color": embed_color,
                         "fields": fields,
                         "footer": {"text": "PulseWatch Alerting Engine"}
@@ -653,17 +698,29 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
         elif channel_type == "slack":
             if is_ssl:
                 msg_txt = f"⚠️ *[PulseWatch SSL Warning]* SSL Certificate for *{hostname}* ({alert_data.get('target_address')}) will expire in *{alert_data.get('ssl_days_remaining')} day(s)* on {alert_data.get('ssl_expiry_date')}."
+            elif is_anomaly:
+                msg_txt = f"⚠️ *[PulseWatch Anomaly Warning]* Server *{hostname}* is experiencing silent latency degradation!\n*Target:* {alert_data.get('target_address')}\n*Time:* {alert_data.get('timestamp')}"
             else:
                 msg_txt = f"{emoji} *[PulseWatch Alert]* Server *{hostname}* is now *{status_str}*!\n*Target:* {alert_data.get('target_address')}\n*Time:* {alert_data.get('timestamp')}"
             if reason:
                 msg_txt = f"{msg_txt}\n*Reason:* {reason}"
-            payload = {"text": msg_txt}
+            if ai_summary:
+                msg_txt = f"{msg_txt}\n*AI Root Cause:* {ai_summary}"
+            if ai_suggested_action:
+                msg_txt = f"{msg_txt}\n*AI Suggested Action:* {ai_suggested_action}"
+            blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": msg_txt}}]
+            payload = {"text": msg_txt, "blocks": blocks}
             res = await post_alert_with_retries(client, destination, payload)
             if res is not None:
                 print(f"[DISPATCH SLACK] Status {res.status_code} for {destination}", flush=True)
         elif channel_type == "telegram":
+            event_name = (
+                "ssl.expiration_warning"
+                if is_ssl
+                else ("server.anomaly_detected" if is_anomaly else "server.status_change")
+            )
             payload = {
-                "event": "ssl.expiration_warning" if is_ssl else "server.status_change",
+                "event": event_name,
                 "hostname": hostname,
                 "status": status_str,
                 "target_address": alert_data.get("target_address"),
@@ -672,12 +729,21 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
                 "ssl_days_remaining": alert_data.get("ssl_days_remaining"),
                 "timestamp": alert_data.get("timestamp")
             }
+            if ai_summary:
+                payload["ai_summary"] = ai_summary
+            if ai_suggested_action:
+                payload["ai_suggested_action"] = ai_suggested_action
             res = await post_alert_with_retries(client, destination, payload)
             if res is not None:
                 print(f"[DISPATCH TELEGRAM] Status {res.status_code} for {destination}", flush=True)
         else:
+            event_name = (
+                "ssl.expiration_warning"
+                if is_ssl
+                else ("server.anomaly_detected" if is_anomaly else "server.status_change")
+            )
             payload = {
-                "event": "ssl.expiration_warning" if is_ssl else "server.status_change",
+                "event": event_name,
                 "server_id": alert_data.get("server_id"),
                 "hostname": hostname,
                 "server_role": alert_data.get("server_role"),
@@ -690,6 +756,13 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
                 "timestamp": alert_data.get("timestamp"),
                 "message": alert_data.get("message", f"Server '{hostname}' alert")
             }
+            if ai_summary:
+                payload["ai_summary"] = ai_summary
+            if ai_suggested_action:
+                payload["ai_suggested_action"] = ai_suggested_action
+            if is_anomaly:
+                payload["anomaly_score"] = alert_data.get("anomaly_score")
+                payload["latency_ms"] = alert_data.get("latency_ms")
             res = await post_alert_with_retries(client, destination, payload)
             if res is not None:
                 print(f"[DISPATCH WEBHOOK] Status {res.status_code} for {destination}", flush=True)
@@ -1078,32 +1151,73 @@ def get_install_script():
 def get_metric_agent():
     return FileResponse("metric_agent.py", media_type="text/x-python")
 
+def serialize_server_summary(db: Session, s: Server) -> dict:
+    latest = (
+        db.query(HealthCheck)
+        .filter(HealthCheck.server_id == s.server_id)
+        .order_by(HealthCheck.timestamp.desc(), HealthCheck.id.desc())
+        .first()
+    )
+    telemetry = json.loads(latest.telemetry_json) if latest and latest.telemetry_json else {}
+    cutoff_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    recent_anomaly_count = (
+        db.query(HealthCheck)
+        .filter(
+            HealthCheck.server_id == s.server_id,
+            HealthCheck.timestamp >= cutoff_24h,
+            HealthCheck.is_anomaly == True,  # noqa: E712
+        )
+        .count()
+    )
+    latest_is_anomaly = bool(latest and getattr(latest, "is_anomaly", False))
+    current_anomaly = bool(s.is_active and latest_is_anomaly)
+    active_incident_payload = None
+    if not s.is_active:
+        open_incident = (
+            db.query(Incident)
+            .filter(Incident.server_id == s.server_id, Incident.status == "DOWN")
+            .order_by(Incident.started_at.desc(), Incident.id.desc())
+            .first()
+        )
+        if open_incident:
+            active_incident_payload = {
+                "id": open_incident.id,
+                "reason": open_incident.reason,
+                "status_code": open_incident.status_code,
+                "started_at": open_incident.started_at,
+                "ai_summary": open_incident.ai_summary,
+                "ai_suggested_action": open_incident.ai_suggested_action,
+            }
+
+    return {
+        "server_id": s.server_id,
+        "user_id": s.user_id,
+        "hostname": s.hostname,
+        "server_role": s.server_role,
+        "target_address": s.target_address,
+        "active_connections": s.active_connections,
+        "is_active": s.is_active,
+        "ssl_expiry_date": s.ssl_expiry_date,
+        "ssl_days_remaining": s.ssl_days_remaining,
+        "monitor_type": s.monitor_type or "http",
+        "port": s.port,
+        "expected_status_code": s.expected_status_code or 200,
+        "heartbeat_interval_seconds": s.heartbeat_interval_seconds,
+        "last_heartbeat_at": s.last_heartbeat_at,
+        "telemetry": telemetry,
+        "last_checked_at": latest.timestamp if latest else None,
+        "anomaly_alerts_enabled": bool(s.anomaly_alerts_enabled if s.anomaly_alerts_enabled is not None else True),
+        "current_anomaly": current_anomaly,
+        "recent_anomaly_count": recent_anomaly_count,
+        "anomaly_score": getattr(latest, "anomaly_score", None) if latest_is_anomaly else None,
+        "active_incident": active_incident_payload,
+    }
+
+
 @app.get("/servers")
 def get_servers(current_user_id: int = Depends(get_current_user), db: Session = Depends(get_db)):
     servers = db.query(Server).filter(Server.user_id == current_user_id).all()
-    payload = []
-    for s in servers:
-        latest = db.query(HealthCheck).filter(HealthCheck.server_id == s.server_id).order_by(HealthCheck.timestamp.desc()).first()
-        telemetry = json.loads(latest.telemetry_json) if latest and latest.telemetry_json else {}
-        payload.append({
-            "server_id": s.server_id,
-            "user_id": s.user_id,
-            "hostname": s.hostname,
-            "server_role": s.server_role,
-            "target_address": s.target_address,
-            "active_connections": s.active_connections,
-            "is_active": s.is_active,
-            "ssl_expiry_date": s.ssl_expiry_date,
-            "ssl_days_remaining": s.ssl_days_remaining,
-            "monitor_type": s.monitor_type or "http",
-            "port": s.port,
-            "expected_status_code": s.expected_status_code or 200,
-            "heartbeat_interval_seconds": s.heartbeat_interval_seconds,
-            "last_heartbeat_at": s.last_heartbeat_at,
-            "telemetry": telemetry,
-            "last_checked_at": latest.timestamp if latest else None,
-        })
-    return payload
+    return [serialize_server_summary(db, s) for s in servers]
 
 @app.post("/servers")
 def add_server(server: ServerCreate, current_user_id: int = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -1130,6 +1244,7 @@ def add_server(server: ServerCreate, current_user_id: int = Depends(get_current_
         expected_status_code=server.expected_status_code,
         heartbeat_interval_seconds=server.heartbeat_interval_seconds,
         dns_record_type=server.record_type,
+        anomaly_alerts_enabled=bool(server.anomaly_alerts_enabled),
         active_connections=0,
         is_active=1
     )
@@ -1147,6 +1262,7 @@ def add_server(server: ServerCreate, current_user_id: int = Depends(get_current_
         "push_token": new_server.push_token,
         "expected_status_code": new_server.expected_status_code,
         "heartbeat_interval_seconds": new_server.heartbeat_interval_seconds,
+        "anomaly_alerts_enabled": bool(new_server.anomaly_alerts_enabled),
         "active_connections": new_server.active_connections,
         "is_active": new_server.is_active,
         "ssl_expiry_date": new_server.ssl_expiry_date,
@@ -1159,16 +1275,25 @@ def update_server(server_id: int, server: ServerUpdate, current_user_id: int = D
     server_obj = db.query(Server).filter(Server.server_id == server_id, Server.user_id == current_user_id).first()
     if not server_obj:
         raise HTTPException(status_code=404, detail="Server not found")
-        
-    server_obj.is_active = server.is_active
-    timestamp = datetime.now(timezone.utc).isoformat()
-    
-    hc = HealthCheck(server_id=server_id, status=server.is_active, timestamp=timestamp, cpu_usage=None, ram_usage=None)
-    mr = MetricRaw(server_id=server_id, status=server.is_active, timestamp=timestamp, cpu_usage=None, ram_usage=None)
-    db.add(hc)
-    db.add(mr)
+
+    if server.anomaly_alerts_enabled is not None:
+        server_obj.anomaly_alerts_enabled = bool(server.anomaly_alerts_enabled)
+
+    if server.is_active is not None:
+        server_obj.is_active = server.is_active
+        timestamp = datetime.now(timezone.utc).isoformat()
+        hc = HealthCheck(server_id=server_id, status=server.is_active, timestamp=timestamp, cpu_usage=None, ram_usage=None)
+        mr = MetricRaw(server_id=server_id, status=server.is_active, timestamp=timestamp, cpu_usage=None, ram_usage=None)
+        db.add(hc)
+        db.add(mr)
+
     db.commit()
-    return {"message": "Server updated"}
+    db.refresh(server_obj)
+    return {
+        "message": "Server updated",
+        "is_active": server_obj.is_active,
+        "anomaly_alerts_enabled": bool(server_obj.anomaly_alerts_enabled),
+    }
 
 @app.api_route("/api/monitors/push/{push_token}", methods=["GET", "POST"])
 def push_monitor_heartbeat(push_token: str, db: Session = Depends(get_db)):
@@ -1192,6 +1317,7 @@ def delete_server(server_id: int, current_user_id: int = Depends(get_current_use
     db.query(HealthCheck).filter(HealthCheck.server_id == server_id).delete()
     db.query(MetricRaw).filter(MetricRaw.server_id == server_id).delete()
     db.query(MetricHourly).filter(MetricHourly.server_id == server_id).delete()
+    db.query(Incident).filter(Incident.server_id == server_id).delete(synchronize_session=False)
     # Channels pinned to this monitor go with it; account-wide channels
     # (server_id IS NULL) are untouched. ON DELETE CASCADE covers this as well,
     # but deleting explicitly keeps the behaviour identical on databases where
@@ -1201,6 +1327,10 @@ def delete_server(server_id: int, current_user_id: int = Depends(get_current_use
     ).delete(synchronize_session=False)
     db.delete(server_obj)
     db.commit()
+    anomaly_detector.invalidate(server_id)
+    consecutive_failures.pop(server_id, None)
+    consecutive_anomalies.pop(server_id, None)
+    last_anomaly_alert_at.pop(server_id, None)
     return {"message": "Server deleted", "notification_channels_removed": removed_channels or 0}
 
 @app.get("/servers/{server_id}/history")
@@ -1228,6 +1358,8 @@ def get_server_history(server_id: int, hours: int = 1, time_range: Optional[str]
             "timestamp": c.timestamp,
             "cpu_usage": c.cpu_usage,
             "ram_usage": c.ram_usage,
+            "is_anomaly": bool(getattr(c, "is_anomaly", False)),
+            "anomaly_score": getattr(c, "anomaly_score", None),
             "telemetry": json.loads(c.telemetry_json) if c.telemetry_json else {}
         }
         for c in checks
@@ -1239,12 +1371,79 @@ def get_server_history(server_id: int, hours: int = 1, time_range: Optional[str]
         for point in result:
             dt = datetime.fromisoformat(point["timestamp"])
             key = dt.date().isoformat()
-            bucket = buckets.setdefault(key, {"values": [], "statuses": [], "timestamp": dt.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()})
+            bucket = buckets.setdefault(
+                key,
+                {
+                    "values": [],
+                    "statuses": [],
+                    "anomalies": [],
+                    "scores": [],
+                    "timestamp": dt.replace(hour=0, minute=0, second=0, microsecond=0).isoformat(),
+                },
+            )
             bucket["statuses"].append(point["status"])
+            bucket["anomalies"].append(bool(point.get("is_anomaly", False)))
+            if point.get("anomaly_score") is not None:
+                bucket["scores"].append(point["anomaly_score"])
             latency = next((point["telemetry"].get(k) for k in ("response_time_ms", "handshake_time_ms", "latency_ms") if point["telemetry"].get(k) is not None), None)
             if latency is not None: bucket["values"].append(latency)
-        result = [{"status": 1 if sum(b["statuses"]) >= len(b["statuses"]) / 2 else 0, "timestamp": b["timestamp"], "cpu_usage": None, "ram_usage": None, "telemetry": {"response_time_ms": round(sum(b["values"]) / len(b["values"]), 2) if b["values"] else None, "is_success": bool(b["statuses"] and sum(b["statuses"]) >= len(b["statuses"]) / 2)}} for b in buckets.values()]
+        result = [
+            {
+                "status": 1 if sum(b["statuses"]) >= len(b["statuses"]) / 2 else 0,
+                "timestamp": b["timestamp"],
+                "cpu_usage": None,
+                "ram_usage": None,
+                "is_anomaly": any(b["anomalies"]),
+                "anomaly_score": min(b["scores"]) if b["scores"] else None,
+                "telemetry": {
+                    "response_time_ms": round(sum(b["values"]) / len(b["values"]), 2) if b["values"] else None,
+                    "is_success": bool(b["statuses"] and sum(b["statuses"]) >= len(b["statuses"]) / 2),
+                },
+            }
+            for b in buckets.values()
+        ]
     return result
+
+
+def _serialize_incident(inc: Incident) -> dict:
+    return {
+        "id": inc.id,
+        "server_id": inc.server_id,
+        "user_id": inc.user_id,
+        "hostname": inc.hostname,
+        "target_address": inc.target_address,
+        "status": inc.status,
+        "status_code": inc.status_code,
+        "reason": inc.reason,
+        "started_at": inc.started_at,
+        "resolved_at": inc.resolved_at,
+        "ai_summary": inc.ai_summary,
+        "ai_suggested_action": inc.ai_suggested_action,
+    }
+
+
+@app.get("/incidents")
+def get_incidents(server_id: Optional[int] = None, limit: int = 50, current_user_id: int = Depends(get_current_user), db: Session = Depends(get_db)):
+    query = db.query(Incident).filter(Incident.user_id == current_user_id)
+    if server_id is not None:
+        query = query.filter(Incident.server_id == server_id)
+    incidents = query.order_by(Incident.started_at.desc(), Incident.id.desc()).limit(min(max(1, limit), 200)).all()
+    return [_serialize_incident(inc) for inc in incidents]
+
+
+@app.get("/servers/{server_id}/incidents")
+def get_server_incidents(server_id: int, limit: int = 25, current_user_id: int = Depends(get_current_user), db: Session = Depends(get_db)):
+    server_obj = db.query(Server).filter(Server.server_id == server_id, Server.user_id == current_user_id).first()
+    if not server_obj:
+        raise HTTPException(status_code=404, detail="Server not found")
+    incidents = (
+        db.query(Incident)
+        .filter(Incident.server_id == server_id, Incident.user_id == current_user_id)
+        .order_by(Incident.started_at.desc(), Incident.id.desc())
+        .limit(min(max(1, limit), 100))
+        .all()
+    )
+    return [_serialize_incident(inc) for inc in incidents]
 
 @app.get("/servers/{server_id}/logs")
 def get_server_logs(server_id: int, status: int, limit: int = 50, current_user_id: int = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -1482,6 +1681,134 @@ async def test_notification_channel(channel_id: int, current_user_id: int = Depe
 
 consecutive_failures: dict[int, int] = {}
 CONSECUTIVE_FAILURES_THRESHOLD = 3
+consecutive_anomalies: dict[int, int] = {}
+CONSECUTIVE_ANOMALIES_THRESHOLD = 3
+last_anomaly_alert_at: dict[int, float] = {}
+ANOMALY_ALERT_COOLDOWN_SECONDS = 1800
+
+
+def _build_triage_context(db: Session, transition: dict, batch_down_transitions: list[dict]) -> dict:
+    server_id = transition["server_id"]
+    user_id = transition.get("user_id")
+
+    recent_checks = (
+        db.query(HealthCheck)
+        .filter(HealthCheck.server_id == server_id)
+        .order_by(HealthCheck.timestamp.desc(), HealthCheck.id.desc())
+        .limit(10)
+        .all()
+    )
+    recent_readings = []
+    for chk in reversed(recent_checks):
+        telemetry = {}
+        if chk.telemetry_json:
+            try:
+                telemetry = json.loads(chk.telemetry_json)
+            except ValueError:
+                telemetry = {}
+        recent_readings.append(
+            {
+                "timestamp": chk.timestamp,
+                "status": "UP" if chk.status == 1 else "DOWN",
+                "latency_ms": extract_latency_ms(telemetry),
+                "status_code": telemetry.get("status_code"),
+                "error": telemetry.get("error"),
+            }
+        )
+
+    cutoff_60s = (datetime.now(timezone.utc) - timedelta(seconds=60)).isoformat()
+    concurrent_query = db.query(Incident).filter(
+        Incident.server_id != server_id,
+        Incident.started_at >= cutoff_60s,
+    )
+    if user_id is not None:
+        concurrent_query = concurrent_query.filter(Incident.user_id == user_id)
+
+    concurrent_names: list[str] = []
+    seen_ids: set[int] = set()
+    for inc in concurrent_query.all():
+        if inc.server_id not in seen_ids:
+            seen_ids.add(inc.server_id)
+            concurrent_names.append(inc.hostname)
+    for other in batch_down_transitions:
+        other_id = other.get("server_id")
+        if other_id != server_id and other.get("user_id") == user_id and other_id not in seen_ids:
+            seen_ids.add(other_id)
+            concurrent_names.append(other.get("hostname", f"Server-{other_id}"))
+
+    return {
+        "server_id": server_id,
+        "hostname": transition.get("hostname"),
+        "target_address": transition.get("target_address"),
+        "monitor_type": transition.get("monitor_type", "http"),
+        "status_code": transition.get("status_code"),
+        "reason": transition.get("reason"),
+        "recent_readings": recent_readings,
+        "concurrent_failures": {
+            "count": len(concurrent_names),
+            "monitors": concurrent_names,
+        },
+    }
+
+
+async def handle_outage_transitions_with_triage(transitions: list[dict]) -> None:
+    """Enrich confirmed UP -> DOWN transitions with NVIDIA NIM triage, then dispatch alerts."""
+    down_transitions = [t for t in transitions if t.get("status") == "DOWN"]
+    triaged_user_ids: set[int] = set()
+
+    for t in down_transitions:
+        context = None
+        db = SessionLocal()
+        try:
+            context = _build_triage_context(db, t, down_transitions)
+        except Exception as exc:
+            logger.warning("Failed to gather AI triage context for server #%s: %s", t.get("server_id"), exc)
+        finally:
+            db.close()
+
+        if context is None:
+            continue
+
+        ai_summary, ai_suggested_action = await triage_incident(context)
+        if ai_summary or ai_suggested_action:
+            t["ai_summary"] = ai_summary
+            t["ai_suggested_action"] = ai_suggested_action
+            incident_id = t.get("incident_id")
+            if incident_id is not None:
+                db = SessionLocal()
+                try:
+                    inc = db.query(Incident).filter(Incident.id == incident_id).first()
+                    if inc:
+                        inc.ai_summary = ai_summary
+                        inc.ai_suggested_action = ai_suggested_action
+                        db.commit()
+                        if t.get("user_id") is not None:
+                            triaged_user_ids.add(t["user_id"])
+                except Exception as exc:
+                    db.rollback()
+                    logger.warning("Failed to persist AI triage on incident #%s: %s", incident_id, exc)
+                finally:
+                    db.close()
+
+    await dispatch_state_transition_alerts(transitions)
+
+    for user_id in triaged_user_ids:
+        if user_id not in ws_manager.connected_user_ids():
+            continue
+        db = SessionLocal()
+        try:
+            user_servers = db.query(Server).filter(Server.user_id == user_id).all()
+            broadcast_servers = [serialize_server_summary(db, s) for s in user_servers]
+        finally:
+            db.close()
+        await ws_manager.send_to_user(
+            user_id,
+            {
+                "type": "SERVERS_UPDATE",
+                "servers": broadcast_servers,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
 
 async def check_single_server(client: httpx.AsyncClient, server_id: int, target_address: str, hostname: str, current_active: int, monitor_type: str = "http", port: Optional[int] = None, expected_status_code: int = 200, heartbeat_interval_seconds: Optional[int] = None, last_heartbeat_at: Optional[str] = None):
     target = (target_address or "").strip()
@@ -1560,18 +1887,23 @@ async def check_single_server(client: httpx.AsyncClient, server_id: int, target_
                 timeout=5.0,
                 extensions={"sni_hostname": validated_target.hostname},
             )
+            req_started = time.perf_counter()
             response = await client.send(request, follow_redirects=False)
+            elapsed_ms = round((time.perf_counter() - req_started) * 1000, 2)
             telemetry["status_code"] = response.status_code
-            telemetry["response_time_ms"] = telemetry.get("response_time_ms") or None
+            telemetry["response_time_ms"] = elapsed_ms
             telemetry["ssl_days_left"] = ssl_days_remaining
             if response.status_code == expected_status_code and not ssl_error:
                 status = 1
             elif ssl_error:
+                status = 0
                 probe_error = ssl_error
             else:
+                status = 0
                 probe_error = f"Expected HTTP {expected_status_code}, got {response.status_code}"
             telemetry["is_success"] = status == 1
         except (httpx.ConnectError, ssl.SSLError, httpx.HTTPError) as e:
+            status = 0
             probe_error = str(e) or e.__class__.__name__
             if not ssl_error and validated_target.scheme == "https":
                 ssl_error = str(e)
@@ -1651,6 +1983,7 @@ async def async_monitoring_job():
                 "expected_status_code": s.expected_status_code or 200,
                 "heartbeat_interval_seconds": s.heartbeat_interval_seconds,
                 "last_heartbeat_at": s.last_heartbeat_at,
+                "anomaly_alerts_enabled": bool(s.anomaly_alerts_enabled if s.anomaly_alerts_enabled is not None else True),
                 "previous_active": s.is_active if s.is_active is not None else 1
             }
             for s in servers
@@ -1689,6 +2022,45 @@ async def async_monitoring_job():
     timestamp = datetime.now(timezone.utc).isoformat()
     transitions = []
     ssl_warnings = []
+    anomaly_warnings = []
+
+    for idx, res in enumerate(results):
+        if isinstance(res, Exception) or not isinstance(res, dict):
+            continue
+        server_id = res["server_id"]
+        res["is_anomaly"] = False
+        res["anomaly_score"] = None
+        if res.get("raw_status") == 1 and res.get("effective_active") == 1:
+            telemetry_dict = res.get("telemetry") or {}
+            latency_ms = extract_latency_ms(telemetry_dict)
+            if latency_ms is not None:
+                baseline_samples = None
+                if anomaly_detector._get_valid_cached(server_id) is None:
+                    baseline_db = SessionLocal()
+                    try:
+                        baseline_rows = (
+                            baseline_db.query(HealthCheck)
+                            .filter(HealthCheck.server_id == server_id, HealthCheck.status == 1)
+                            .order_by(HealthCheck.timestamp.desc(), HealthCheck.id.desc())
+                            .limit(500)
+                            .all()
+                        )
+                        baseline_rows.reverse()
+                        baseline_samples = extract_baseline_samples_from_rows(baseline_rows)
+                    finally:
+                        baseline_db.close()
+
+                is_anomaly, anomaly_score = await anomaly_detector.score_check(
+                    server_id=server_id,
+                    latency_ms=latency_ms,
+                    timestamp=timestamp,
+                    baseline_samples=baseline_samples,
+                )
+                res["is_anomaly"] = is_anomaly
+                res["anomaly_score"] = anomaly_score
+                telemetry_dict["is_anomaly"] = is_anomaly
+                telemetry_dict["anomaly_score"] = anomaly_score
+                res["telemetry"] = telemetry_dict
     
     db = SessionLocal()
     try:
@@ -1701,27 +2073,55 @@ async def async_monitoring_job():
             ram = res["ram_usage"]
             ssl_expiry_date = res.get("ssl_expiry_date")
             ssl_days_remaining = res.get("ssl_days_remaining")
+            is_anomaly = bool(res.get("is_anomaly", False))
+            anomaly_score = res.get("anomaly_score")
+            telemetry_dict = res.get("telemetry") or {}
             
             s_info = server_list[idx]
             prev_active = s_info["previous_active"]
-            probe_reason = res.get("error") or (res.get("telemetry") or {}).get("error")
+            probe_reason = res.get("error") or telemetry_dict.get("error")
 
             if prev_active == 1 and effective_active == 0:
                 print(f"[STATE TRANSITION] Outage detected: Server #{server_id} ('{s_info.get('hostname')}') transitioned from UP -> DOWN!", flush=True)
+                consecutive_anomalies[server_id] = 0
+                incident_reason = probe_reason or "Health check failed; the target did not return a healthy response."
+                incident = Incident(
+                    server_id=server_id,
+                    user_id=s_info.get("user_id"),
+                    hostname=s_info.get("hostname", f"Server-{server_id}"),
+                    target_address=s_info.get("target_address", ""),
+                    status="DOWN",
+                    status_code=telemetry_dict.get("status_code"),
+                    reason=incident_reason,
+                    started_at=timestamp,
+                )
+                db.add(incident)
+                db.flush()
                 transitions.append({
+                    "incident_id": incident.id,
                     "server_id": server_id,
                     "user_id": s_info.get("user_id"),
                     "hostname": s_info.get("hostname", f"Server-{server_id}"),
                     "server_role": s_info.get("server_role", "Server"),
                     "target_address": s_info.get("target_address", ""),
+                    "monitor_type": s_info.get("monitor_type", "http"),
+                    "status_code": telemetry_dict.get("status_code"),
                     "status": "DOWN",
                     "previous_status": "UP",
                     "timestamp": timestamp,
-                    "reason": probe_reason or "Health check failed; the target did not return a healthy response.",
+                    "reason": incident_reason,
                     "message": f"Server '{s_info.get('hostname')}' is DOWN: {probe_reason or 'health check failed'}"
                 })
             elif prev_active == 0 and effective_active == 1:
                 print(f"[STATE TRANSITION] Recovery detected: Server #{server_id} ('{s_info.get('hostname')}') transitioned from DOWN -> UP!", flush=True)
+                open_incidents = (
+                    db.query(Incident)
+                    .filter(Incident.server_id == server_id, Incident.status == "DOWN", Incident.resolved_at.is_(None))
+                    .all()
+                )
+                for open_inc in open_incidents:
+                    open_inc.status = "RESOLVED"
+                    open_inc.resolved_at = timestamp
                 transitions.append({
                     "server_id": server_id,
                     "user_id": s_info.get("user_id"),
@@ -1734,6 +2134,36 @@ async def async_monitoring_job():
                     "reason": "Health check is passing again.",
                     "message": f"Server '{s_info.get('hostname')}' recovered to UP"
                 })
+
+            if effective_active == 1 and is_anomaly:
+                anomaly_streak = consecutive_anomalies.get(server_id, 0) + 1
+                consecutive_anomalies[server_id] = anomaly_streak
+                if anomaly_streak >= CONSECUTIVE_ANOMALIES_THRESHOLD and s_info.get("anomaly_alerts_enabled", True):
+                    now_mono = time.monotonic()
+                    last_sent = last_anomaly_alert_at.get(server_id)
+                    if last_sent is None or (now_mono - last_sent) >= ANOMALY_ALERT_COOLDOWN_SECONDS:
+                        last_anomaly_alert_at[server_id] = now_mono
+                        latency_val = extract_latency_ms(telemetry_dict)
+                        latency_desc = f"{latency_val}ms" if latency_val is not None else "elevated"
+                        score_desc = f"{anomaly_score:.4f}" if anomaly_score is not None else "n/a"
+                        print(f"[ANOMALY ALERT] Server #{server_id} ('{s_info.get('hostname')}') recorded {anomaly_streak} consecutive anomalies.", flush=True)
+                        anomaly_warnings.append({
+                            "server_id": server_id,
+                            "user_id": s_info.get("user_id"),
+                            "hostname": s_info.get("hostname", f"Server-{server_id}"),
+                            "server_role": s_info.get("server_role", "Server"),
+                            "target_address": s_info.get("target_address", ""),
+                            "alert_type": "ANOMALY_DEGRADATION",
+                            "status": "DEGRADED / ANOMALY DETECTED",
+                            "previous_status": "UP",
+                            "anomaly_score": anomaly_score,
+                            "latency_ms": latency_val,
+                            "timestamp": timestamp,
+                            "reason": f"Silent latency degradation detected ({anomaly_streak} consecutive Isolation Forest anomalies; latest latency {latency_desc}, score {score_desc}).",
+                            "message": f"Server '{s_info.get('hostname')}' degraded: anomalous latency ({latency_desc})"
+                        })
+            else:
+                consecutive_anomalies[server_id] = 0
 
             if ssl_days_remaining is not None:
                 dispatched_set = ssl_alerts_dispatched.setdefault(server_id, set())
@@ -1772,7 +2202,9 @@ async def async_monitoring_job():
                 timestamp=timestamp,
                 cpu_usage=cpu,
                 ram_usage=ram,
-                telemetry_json=json.dumps(res.get("telemetry", {}))
+                telemetry_json=json.dumps(telemetry_dict),
+                is_anomaly=is_anomaly,
+                anomaly_score=anomaly_score,
             )
             db.add(hc)
 
@@ -1793,10 +2225,13 @@ async def async_monitoring_job():
         db.close()
 
     if transitions:
-        asyncio.create_task(dispatch_state_transition_alerts(transitions))
+        asyncio.create_task(handle_outage_transitions_with_triage(transitions))
 
     if ssl_warnings:
         asyncio.create_task(dispatch_state_transition_alerts(ssl_warnings))
+
+    if anomaly_warnings:
+        asyncio.create_task(dispatch_state_transition_alerts(anomaly_warnings))
 
     try:
         metrics_map = {
@@ -1805,7 +2240,9 @@ async def async_monitoring_job():
                 "ram_usage": r.get("ram_usage"),
                 "status": r.get("effective_active"),
                 "ssl_days_remaining": r.get("ssl_days_remaining"),
-                "ssl_expiry_date": r.get("ssl_expiry_date")
+                "ssl_expiry_date": r.get("ssl_expiry_date"),
+                "is_anomaly": r.get("is_anomaly", False),
+                "anomaly_score": r.get("anomaly_score"),
             }
             for r in results if isinstance(r, dict)
         }
@@ -1814,22 +2251,7 @@ async def async_monitoring_job():
             db = SessionLocal()
             try:
                 user_servers = db.query(Server).filter(Server.user_id == user_id).all()
-                broadcast_servers = [
-                    {
-                        "server_id": s.server_id,
-                        "user_id": s.user_id,
-                        "hostname": s.hostname,
-                        "server_role": s.server_role,
-                        "target_address": s.target_address,
-                        "active_connections": s.active_connections,
-                        "is_active": s.is_active,
-                        "ssl_expiry_date": s.ssl_expiry_date,
-                        "ssl_days_remaining": s.ssl_days_remaining
-                        ,"monitor_type": s.monitor_type or "http"
-                        ,"telemetry": (json.loads((db.query(HealthCheck).filter(HealthCheck.server_id == s.server_id).order_by(HealthCheck.timestamp.desc()).first().telemetry_json) if db.query(HealthCheck).filter(HealthCheck.server_id == s.server_id).order_by(HealthCheck.timestamp.desc()).first() and db.query(HealthCheck).filter(HealthCheck.server_id == s.server_id).order_by(HealthCheck.timestamp.desc()).first().telemetry_json else "{}"))
-                    }
-                    for s in user_servers
-                ]
+                broadcast_servers = [serialize_server_summary(db, s) for s in user_servers]
                 user_server_ids = {s.server_id for s in user_servers}
                 user_metrics = {
                     server_id: metric

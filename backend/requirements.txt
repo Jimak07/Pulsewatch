@@ -12,3 +12,5 @@ psycopg2-binary
 sqlalchemy
 psutil
 websockets
+scikit-learn
+numpy

@@ -469,6 +469,9 @@ const formatHistoryData = (rawData, requestedStartTime) => {
         statusText: 'Unmonitored',
         cpu_usage: null,
         ram_usage: null,
+        latency_ms: null,
+        is_anomaly: false,
+        anomaly_score: null,
       });
       fillTime += 60000;
     }
@@ -480,6 +483,14 @@ const formatHistoryData = (rawData, requestedStartTime) => {
     const currentStatus = currentLog.status;
     const currentCpu = currentLog.cpu_usage != null ? currentLog.cpu_usage : null;
     const currentRam = currentLog.ram_usage != null ? currentLog.ram_usage : null;
+    const currentLatency =
+      currentLog.telemetry?.response_time_ms ??
+      currentLog.telemetry?.handshake_time_ms ??
+      currentLog.telemetry?.latency_ms ??
+      currentLog.telemetry?.lookup_time_ms ??
+      null;
+    const currentAnomaly = Boolean(currentLog.is_anomaly);
+    const currentAnomalyScore = currentLog.anomaly_score ?? null;
 
     if (i > 0) {
       const prevLog = reversed[i - 1];
@@ -500,6 +511,9 @@ const formatHistoryData = (rawData, requestedStartTime) => {
           statusText: prevStatus === 1 || prevStatus === '1' || prevStatus === 'Online' ? 'Online' : 'Offline',
           cpu_usage: prevCpu,
           ram_usage: prevRam,
+          latency_ms: null,
+          is_anomaly: false,
+          anomaly_score: null,
         });
         fillTime += 30000;
       }
@@ -517,6 +531,9 @@ const formatHistoryData = (rawData, requestedStartTime) => {
             statusText: prevStatus === 1 || prevStatus === '1' || prevStatus === 'Online' ? 'Online' : 'Offline',
             cpu_usage: prevCpu,
             ram_usage: prevRam,
+            latency_ms: null,
+            is_anomaly: false,
+            anomaly_score: null,
           });
         }
       }
@@ -532,11 +549,112 @@ const formatHistoryData = (rawData, requestedStartTime) => {
       statusText: currentStatus === 1 || currentStatus === '1' || currentStatus === 'Online' ? 'Online' : 'Offline',
       cpu_usage: currentCpu,
       ram_usage: currentRam,
+      latency_ms: currentLatency,
+      is_anomaly: currentAnomaly,
+      anomaly_score: currentAnomalyScore,
     });
   }
 
   return formatted;
 };
+
+function AiTriageCallout({ aiSummary, aiSuggestedAction }) {
+  if (!aiSummary && !aiSuggestedAction) return null;
+  return (
+    <div className="mt-2.5 rounded-lg border border-neutral-200 bg-neutral-50/90 p-3 dark:border-neutral-800 dark:bg-neutral-900/70 space-y-1.5">
+      <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+        <Cpu className="h-3 w-3" />
+        <span>AI Triage &middot; NVIDIA NIM</span>
+      </div>
+      {aiSummary && (
+        <p className="text-xs text-neutral-900 dark:text-neutral-100 leading-relaxed">
+          <span className="font-semibold">Root Cause: </span>
+          {aiSummary}
+        </p>
+      )}
+      {aiSuggestedAction && (
+        <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
+          <span className="font-semibold text-neutral-800 dark:text-neutral-200">Next Step: </span>
+          {aiSuggestedAction}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function renderAnomalyDot(props) {
+  const { cx, cy, payload, index } = props;
+  if (!payload?.is_anomaly || cx == null || cy == null) {
+    return null;
+  }
+  return (
+    <g key={`anomaly-dot-${payload.timestamp}-${index}`}>
+      <circle
+        cx={cx}
+        cy={cy}
+        r={8}
+        fill="none"
+        stroke="#f59e0b"
+        strokeOpacity={0.45}
+        strokeWidth={1.5}
+      />
+      <circle
+        cx={cx}
+        cy={cy}
+        r={4.5}
+        fill="#f59e0b"
+        stroke="var(--background)"
+        strokeWidth={2}
+      />
+    </g>
+  );
+}
+
+function LatencyTooltipContent({ active, payload, type = 'http' }) {
+  if (!active || !payload || !payload.length) return null;
+  const item = payload[0];
+  const point = item?.payload || {};
+  const isAnomaly = Boolean(point.is_anomaly);
+  const valueDisplay =
+    type === 'push'
+      ? item.value
+        ? 'OK'
+        : 'MISSED'
+      : item.value != null
+      ? `${item.value} ms`
+      : 'Unavailable';
+
+  return (
+    <div className="rounded-lg border border-neutral-200 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-sm dark:border-neutral-800 dark:bg-neutral-950/95 space-y-1.5 min-w-[180px]">
+      {point.fullDate && (
+        <div className="font-medium text-neutral-500 dark:text-neutral-400">
+          {point.fullDate}
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-4 font-mono">
+        <span className="font-sans text-neutral-600 dark:text-neutral-400">
+          {type === 'push' ? 'Heartbeat' : 'Response Time'}
+        </span>
+        <span className="font-semibold text-neutral-950 dark:text-neutral-50">
+          {valueDisplay}
+        </span>
+      </div>
+      {isAnomaly && (
+        <div className="pt-1.5 mt-1.5 border-t border-neutral-200 dark:border-neutral-800 space-y-0.5">
+          <div className="flex items-center gap-1.5 font-semibold text-amber-600 dark:text-amber-400">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>AI Anomaly Detected</span>
+          </div>
+          {point.anomaly_score != null && (
+            <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+              Score: {Number(point.anomaly_score).toFixed(4)}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const formatHistoryTick = (unixTime, hours) => {
   const date = new Date(unixTime);
@@ -546,7 +664,7 @@ const formatHistoryTick = (unixTime, hours) => {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
-function ServerCard({ server, onDelete }) {
+function ServerCard({ server, onDelete, onToggleAnomalyAlerts }) {
   const [history, setHistory] = useState([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const endTime = new Date().getTime();
@@ -556,6 +674,9 @@ function ServerCard({ server, onDelete }) {
   const telemetry = server.telemetry || {};
   const monitorType = (server.monitor_type || 'http').toLowerCase();
   const isUp = Boolean(server.is_active);
+  const hasCurrentAnomaly = isUp && Boolean(server.current_anomaly);
+  const recentAnomalyCount = server.recent_anomaly_count || 0;
+  const isDegraded = isUp && (hasCurrentAnomaly || recentAnomalyCount > 0);
   const checkedAt = server.last_checked_at
     ? Math.max(0, Math.round((Date.now() - new Date(server.last_checked_at).getTime()) / 1000))
     : null;
@@ -610,7 +731,7 @@ function ServerCard({ server, onDelete }) {
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Badge variant="outline" className="font-mono uppercase text-[10px] tracking-wider">
                 {monitorType}
               </Badge>
@@ -624,6 +745,11 @@ function ServerCard({ server, onDelete }) {
                   {isUp ? 'Operational' : 'Outage'}
                 </span>
               </span>
+              {isDegraded && (
+                <Badge variant="warning" className="font-mono text-[10px]">
+                  {hasCurrentAnomaly ? 'Degraded · Anomaly' : `Anomaly (${recentAnomalyCount})`}
+                </Badge>
+              )}
             </div>
             <CardTitle className="text-base font-bold truncate">
               {server.hostname}
@@ -712,6 +838,7 @@ function ServerCard({ server, onDelete }) {
           history={history}
           authFetch={authFetch}
           apiBase={apiBase}
+          onToggleAnomalyAlerts={onToggleAnomalyAlerts}
           onClose={() => setDetailsOpen(false)}
         />
       )}
@@ -719,9 +846,12 @@ function ServerCard({ server, onDelete }) {
   );
 }
 
-function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose }) {
+function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose, onToggleAnomalyAlerts }) {
   const [detailHistory, setDetailHistory] = useState(history);
+  const [incidents, setIncidents] = useState([]);
   const [timeRange, setTimeRange] = useState('24h');
+  const anomalyAlertsEnabled =
+    server.anomaly_alerts_enabled !== undefined ? Boolean(server.anomaly_alerts_enabled) : true;
   const type = (server.monitor_type || 'http').toLowerCase();
 
   useEffect(() => {
@@ -740,6 +870,15 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose }) {
       );
   }, [server.server_id, apiBase, timeRange]);
 
+  useEffect(() => {
+    authFetch(`${apiBase}/servers/${server.server_id}/incidents?limit=10`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) setIncidents(data);
+      })
+      .catch((err) => console.error(err));
+  }, [server.server_id, apiBase]);
+
   const chartData = detailHistory
     .map((point) => ({
       ...point,
@@ -747,10 +886,19 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose }) {
         point.telemetry?.response_time_ms ??
         point.telemetry?.handshake_time_ms ??
         point.telemetry?.latency_ms ??
+        point.telemetry?.lookup_time_ms ??
         null,
       activity: point.status ? 1 : 0,
+      is_anomaly: Boolean(point.is_anomaly),
+      anomaly_score: point.anomaly_score ?? null,
     }))
     .sort((a, b) => a.timestamp - b.timestamp);
+
+  const handleAnomalyToggle = async (nextVal) => {
+    if (onToggleAnomalyAlerts) {
+      await onToggleAnomalyAlerts(server.server_id, nextVal);
+    }
+  };
 
   const formatDetailXAxisTick = (value) => {
     const date = new Date(value);
@@ -782,25 +930,36 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose }) {
       aria-modal="true"
     >
       <div className="relative w-full max-w-4xl rounded-2xl border border-neutral-200 bg-white text-neutral-950 shadow-2xl dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-50 overflow-hidden my-8">
-        <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4 dark:border-neutral-800">
+        <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4 dark:border-neutral-800 gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
               <Badge variant="outline" className="font-mono uppercase text-[10px]">
                 {type}
               </Badge>
               <Badge variant={server.is_active ? 'success' : 'destructive'}>
                 {server.is_active ? 'Online' : 'Offline'}
               </Badge>
+              {server.is_active && server.current_anomaly && (
+                <Badge variant="warning" className="font-mono text-[10px]">
+                  AI Anomaly
+                </Badge>
+              )}
             </div>
             <h2 className="text-xl font-bold tracking-tight">{server.hostname}</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-900 dark:hover:text-neutral-50 transition-colors"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
+              <span className="font-medium hidden sm:inline">Anomaly Alerts</span>
+              <Switch checked={anomalyAlertsEnabled} onCheckedChange={handleAnomalyToggle} />
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-900 dark:hover:text-neutral-50 transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="p-6 space-y-6">
@@ -868,19 +1027,15 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose }) {
                     width={55}
                     tickFormatter={(v) => (type === 'push' ? (v ? 'UP' : 'DOWN') : `${v}ms`)}
                   />
-                  <Tooltip
-                    content={
-                      <ChartTooltipContent
-                        formatter={(val) => [type === 'push' ? (val ? 'OK' : 'MISSED') : `${val} ms`, 'Response Time']}
-                      />
-                    }
-                  />
+                  <Tooltip content={<LatencyTooltipContent type={type} />} />
                   <Area
                     type="monotone"
                     dataKey={type === 'push' ? 'activity' : 'latency'}
                     stroke="#10b981"
                     strokeWidth={2}
                     fill="url(#latencyGradient)"
+                    dot={renderAnomalyDot}
+                    activeDot={{ r: 5 }}
                     isAnimationActive={false}
                   />
                 </AreaChart>
@@ -904,10 +1059,20 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose }) {
                     <span className="flex items-center gap-2 font-medium">
                       <span
                         className={`h-2 w-2 rounded-full ${
-                          point.status ? 'bg-emerald-500' : 'bg-rose-500'
+                          point.is_anomaly && point.status
+                            ? 'bg-amber-500'
+                            : point.status
+                            ? 'bg-emerald-500'
+                            : 'bg-rose-500'
                         }`}
                       />
-                      <span>{point.status ? 'Operational Check Passed' : 'Health Check Failed'}</span>
+                      <span>
+                        {point.is_anomaly && point.status
+                          ? 'Operational (AI Anomaly Detected)'
+                          : point.status
+                          ? 'Operational Check Passed'
+                          : 'Health Check Failed'}
+                      </span>
                     </span>
                     <span className="font-mono text-neutral-400">
                       {new Date(point.timestamp).toLocaleString()}
@@ -916,6 +1081,40 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose }) {
                 ))}
             </div>
           </div>
+
+          {incidents.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                Downtime Incidents &amp; AI Triage
+              </h3>
+              <div className="space-y-2.5">
+                {incidents.slice(0, 5).map((inc) => (
+                  <div
+                    key={inc.id}
+                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-3.5 bg-white dark:bg-neutral-950 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <Badge variant={inc.status === 'DOWN' ? 'destructive' : 'outline'} className="font-mono text-[10px]">
+                          {inc.status}
+                        </Badge>
+                        <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+                          {inc.reason || 'Health check failed'}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-neutral-400">
+                        {new Date(inc.started_at).toLocaleString()}
+                      </span>
+                    </div>
+                    <AiTriageCallout
+                      aiSummary={inc.ai_summary}
+                      aiSuggestedAction={inc.ai_suggested_action}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end pt-2 border-t border-neutral-200 dark:border-neutral-800">
             <Button variant="outline" onClick={onClose}>
@@ -1035,6 +1234,29 @@ function Dashboard() {
     }
   };
 
+  const toggleAnomalyAlerts = async (serverId, enabled) => {
+    setServers((prevServers) =>
+      prevServers.map((s) =>
+        String(s.server_id) === String(serverId)
+          ? { ...s, anomaly_alerts_enabled: enabled }
+          : s
+      )
+    );
+    try {
+      const response = await authFetch(`${apiBase}/servers/${serverId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ anomaly_alerts_enabled: enabled }),
+      });
+      if (!response.ok) {
+        fetchServers();
+      }
+    } catch (error) {
+      console.error(error);
+      fetchServers();
+    }
+  };
+
   const handleCopyCommand = () => {
     navigator.clipboard.writeText(installCmd);
     setCopied(true);
@@ -1122,20 +1344,26 @@ function Dashboard() {
               <CardTitle className="text-base font-bold">Active Outage Incidents</CardTitle>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-3">
             {activeAlerts.map((server) => (
               <div
                 key={server.server_id}
-                className="flex items-center justify-between rounded-lg border border-rose-500/20 bg-white dark:bg-neutral-900 p-3 text-xs"
+                className="rounded-lg border border-rose-500/20 bg-white dark:bg-neutral-900 p-3 text-xs"
               >
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping" />
-                  <span className="font-bold">{server.hostname}</span>
-                  <span className="text-neutral-400 font-mono">({server.target_address})</span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping" />
+                    <span className="font-bold">{server.hostname}</span>
+                    <span className="text-neutral-400 font-mono">({server.target_address})</span>
+                  </div>
+                  <Badge variant="destructive">
+                    {server.active_incident?.reason || server.telemetry?.error || 'Target Unreachable'}
+                  </Badge>
                 </div>
-                <Badge variant="destructive">
-                  {server.telemetry?.error || 'Target Unreachable'}
-                </Badge>
+                <AiTriageCallout
+                  aiSummary={server.active_incident?.ai_summary}
+                  aiSuggestedAction={server.active_incident?.ai_suggested_action}
+                />
               </div>
             ))}
           </CardContent>
@@ -1254,6 +1482,7 @@ function Dashboard() {
                 key={server.server_id}
                 server={server}
                 onDelete={deleteServer}
+                onToggleAnomalyAlerts={toggleAnomalyAlerts}
               />
             ))}
           </div>
@@ -1278,6 +1507,7 @@ function Analytics() {
   const [matrix, setMatrix] = useState({ '24h': '0.00', '7d': '0.00', '14d': '0.00', '30d': '0.00' });
   const [graphHours, setGraphHours] = useState(24);
   const [graphData, setGraphData] = useState([]);
+  const [incidents, setIncidents] = useState([]);
   const [isCpuOpen, setIsCpuOpen] = useState(true);
   const [isRamOpen, setIsRamOpen] = useState(true);
 
@@ -1319,6 +1549,21 @@ function Analytics() {
       })
       .catch((err) => console.error(err));
   }, [selectedServer, graphHours, apiBase]);
+
+  useEffect(() => {
+    if (!selectedServer) return;
+    authFetch(`${apiBase}/servers/${selectedServer}/incidents?limit=15`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) setIncidents(data);
+      })
+      .catch((err) => console.error(err));
+  }, [selectedServer, apiBase]);
+
+  const anomalyCount = useMemo(
+    () => graphData.filter((point) => point.is_anomaly).length,
+    [graphData]
+  );
 
   const latestMetrics = useMemo(() => {
     if (!graphData || graphData.length === 0) return { cpu: null, ram: null };
@@ -1472,6 +1717,66 @@ function Analytics() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <CardTitle className="text-base font-bold">Latency &amp; AI Anomaly Telemetry</CardTitle>
+              <CardDescription className="text-xs">
+                Response time curve with Isolation Forest anomaly markers.
+              </CardDescription>
+            </div>
+            {anomalyCount > 0 && (
+              <Badge variant="warning" className="font-mono text-[10px]">
+                {anomalyCount} Anomaly Point{anomalyCount === 1 ? '' : 's'}
+              </Badge>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="h-64 w-full">
+            <ChartContainer>
+              <AreaChart data={graphData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="analyticsLatencyArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.5} />
+                <XAxis
+                  dataKey="timestamp"
+                  type="number"
+                  domain={[startTime, endTime]}
+                  tickFormatter={(t) => formatHistoryTick(t, graphHours)}
+                  stroke="var(--muted-foreground)"
+                  fontSize={11}
+                  tickMargin={8}
+                />
+                <YAxis
+                  stroke="var(--muted-foreground)"
+                  fontSize={11}
+                  width={55}
+                  tickFormatter={(v) => `${v}ms`}
+                />
+                <Tooltip content={<LatencyTooltipContent type="http" />} />
+                <Area
+                  type="monotone"
+                  dataKey="latency_ms"
+                  stroke="#10b981"
+                  strokeWidth={2}
+                  fill="url(#analyticsLatencyArea)"
+                  dot={renderAnomalyDot}
+                  activeDot={{ r: 5 }}
+                  connectNulls={true}
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ChartContainer>
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader className="pb-2">
@@ -1617,6 +1922,175 @@ function Analytics() {
           )}
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <CardTitle className="text-base font-bold">Incident &amp; AI Triage History</CardTitle>
+              <CardDescription className="text-xs">
+                Confirmed UP &rarr; DOWN transitions for the selected monitor.
+              </CardDescription>
+            </div>
+            <Badge variant="outline" className="font-mono text-[10px]">
+              {incidents.length} Event{incidents.length === 1 ? '' : 's'}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {incidents.length === 0 ? (
+            <p className="text-xs text-neutral-500 text-center py-6 border border-dashed rounded-xl">
+              No downtime incidents recorded for this monitor yet.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {incidents.map((inc) => (
+                <div
+                  key={inc.id}
+                  className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-4 bg-neutral-50/40 dark:bg-neutral-900/20 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={inc.status === 'DOWN' ? 'destructive' : 'outline'} className="font-mono text-[10px]">
+                        {inc.status}
+                      </Badge>
+                      <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+                        {inc.reason || 'Health check failed'}
+                      </span>
+                    </div>
+                    <span className="font-mono text-[11px] text-neutral-400">
+                      {new Date(inc.started_at).toLocaleString()}
+                    </span>
+                  </div>
+                  <AiTriageCallout
+                    aiSummary={inc.ai_summary}
+                    aiSuggestedAction={inc.ai_suggested_action}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function Incidents() {
+  const [incidents, setIncidents] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const apiBase = getApiBase();
+  const { authFetch } = useAuth();
+
+  useEffect(() => {
+    let active = true;
+    authFetch(`${apiBase}/incidents?limit=100`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && Array.isArray(data)) {
+          setIncidents(data);
+        }
+      })
+      .catch((err) => console.error(err))
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiBase]);
+
+  const filteredIncidents = useMemo(() => {
+    if (statusFilter === 'all') return incidents;
+    return incidents.filter((inc) => inc.status === statusFilter);
+  }, [incidents, statusFilter]);
+
+  return (
+    <div className="space-y-6 max-w-5xl mx-auto">
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <CardTitle className="text-base font-bold">Incident &amp; Alert History</CardTitle>
+              <CardDescription className="text-xs">
+                Confirmed outages after 3-strike debouncing, enriched with NVIDIA NIM root-cause triage.
+              </CardDescription>
+            </div>
+            <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 dark:border-neutral-800 dark:bg-neutral-900">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'DOWN', label: 'Active' },
+                { id: 'RESOLVED', label: 'Resolved' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
+                    statusFilter === tab.id
+                      ? 'bg-white text-neutral-950 dark:bg-neutral-950 dark:text-neutral-50 shadow-sm'
+                      : 'text-neutral-500 hover:text-neutral-950 dark:hover:text-neutral-50'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <p className="text-xs text-neutral-500 py-8 text-center">Loading incident history...</p>
+          ) : filteredIncidents.length === 0 ? (
+            <div className="border border-dashed rounded-xl py-10 text-center space-y-1.5">
+              <CheckCircle2 className="h-7 w-7 mx-auto text-neutral-400" />
+              <p className="text-sm font-semibold">No incidents found</p>
+              <p className="text-xs text-neutral-500">
+                Confirmed UP &rarr; DOWN transitions will appear here with AI root-cause diagnosis.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredIncidents.map((inc) => (
+                <div
+                  key={inc.id}
+                  className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-4 bg-white dark:bg-neutral-950 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-3 flex-wrap">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant={inc.status === 'DOWN' ? 'destructive' : 'success'} className="font-mono text-[10px]">
+                          {inc.status}
+                        </Badge>
+                        <span className="font-bold text-sm text-neutral-950 dark:text-neutral-50">
+                          {inc.hostname}
+                        </span>
+                        <span className="font-mono text-neutral-400">
+                          {inc.target_address}
+                        </span>
+                      </div>
+                      <p className="text-neutral-600 dark:text-neutral-400">
+                        {inc.reason || 'Health check failed'}
+                      </p>
+                    </div>
+                    <div className="text-right font-mono text-[11px] text-neutral-400 space-y-0.5">
+                      <div>Started: {new Date(inc.started_at).toLocaleString()}</div>
+                      {inc.resolved_at && (
+                        <div>Resolved: {new Date(inc.resolved_at).toLocaleString()}</div>
+                      )}
+                    </div>
+                  </div>
+                  <AiTriageCallout
+                    aiSummary={inc.ai_summary}
+                    aiSuggestedAction={inc.ai_suggested_action}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -2452,6 +2926,7 @@ function Layout({ children }) {
 
   const getPageTitle = () => {
     if (location.pathname === '/analytics') return 'Analytics & Telemetry';
+    if (location.pathname === '/incidents') return 'Incident & AI Triage History';
     if (location.pathname === '/settings') return 'Settings & Dispatcher';
     return 'Infrastructure Fleet';
   };
@@ -2505,6 +2980,18 @@ function Layout({ children }) {
               >
                 <BarChart3 className="h-4 w-4" />
                 <span>Analytics</span>
+              </Link>
+
+              <Link
+                to="/incidents"
+                className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                  location.pathname === '/incidents'
+                    ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-950 shadow-sm'
+                    : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900 dark:hover:text-neutral-100'
+                }`}
+              >
+                <AlertTriangle className="h-4 w-4" />
+                <span>Incidents</span>
               </Link>
 
               <Link
@@ -2603,6 +3090,7 @@ function ProtectedApp() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/analytics" element={<Analytics />} />
+        <Route path="/incidents" element={<Incidents />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

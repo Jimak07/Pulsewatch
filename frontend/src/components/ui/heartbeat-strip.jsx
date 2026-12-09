@@ -34,10 +34,13 @@ export function HeartbeatStrip({
         {points.map((point, index) => {
           const isUp = point.status === 1 || point.status === true;
           const isDown = point.status === 0 || point.status === false;
+          const isAnomaly = isUp && Boolean(point.is_anomaly);
           const isHovered = hoveredIndex === index;
 
           let colorClass = "bg-neutral-200 dark:bg-neutral-800";
-          if (isUp) {
+          if (isAnomaly) {
+            colorClass = "bg-amber-500 hover:bg-amber-400 dark:bg-amber-400";
+          } else if (isUp) {
             colorClass = "bg-emerald-500 hover:bg-emerald-400 dark:bg-emerald-500";
           } else if (isDown) {
             colorClass = "bg-rose-500 hover:bg-rose-400 dark:bg-rose-500 animate-pulse";
@@ -60,10 +63,12 @@ export function HeartbeatStrip({
                     <span
                       className={cn(
                         "h-1.5 w-1.5 rounded-full",
-                        isUp ? "bg-emerald-500" : isDown ? "bg-rose-500" : "bg-neutral-400"
+                        isAnomaly ? "bg-amber-500" : isUp ? "bg-emerald-500" : isDown ? "bg-rose-500" : "bg-neutral-400"
                       )}
                     />
-                    <span>{isUp ? "Operational" : isDown ? "Outage Detected" : "Unmonitored"}</span>
+                    <span>
+                      {isAnomaly ? "AI Anomaly Detected" : isUp ? "Operational" : isDown ? "Outage Detected" : "Unmonitored"}
+                    </span>
                   </div>
                   <div className="text-[10px] text-neutral-500 dark:text-neutral-400">
                     {point.fullDate || new Date(point.timestamp).toLocaleTimeString()}

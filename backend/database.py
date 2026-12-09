@@ -6,7 +6,7 @@ from pathlib import Path
 load_dotenv()
 load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env")
 
-from sqlalchemy import create_engine, Column, Integer, String, Float, ForeignKey, event, inspect, text
+from sqlalchemy import Boolean, create_engine, Column, Integer, String, Float, Text, ForeignKey, event, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -74,6 +74,7 @@ class Server(Base):
     is_active = Column(Integer, default=1)
     ssl_expiry_date = Column(String, nullable=True)
     ssl_days_remaining = Column(Integer, nullable=True)
+    anomaly_alerts_enabled = Column(Boolean, nullable=False, default=True, server_default=text("TRUE"))
 
 class NotificationChannel(Base):
     __tablename__ = "notification_channels"
@@ -98,6 +99,25 @@ class HealthCheck(Base):
     cpu_usage = Column(Float, nullable=True)
     ram_usage = Column(Float, nullable=True)
     telemetry_json = Column(String, nullable=True)
+    is_anomaly = Column(Boolean, nullable=False, default=False, server_default=text("FALSE"))
+    anomaly_score = Column(Float, nullable=True)
+
+
+class Incident(Base):
+    __tablename__ = "incidents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    server_id = Column(Integer, ForeignKey("Server.server_id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    hostname = Column(String, nullable=False)
+    target_address = Column(String, nullable=False)
+    status = Column(String, nullable=False, default="DOWN", server_default="DOWN")
+    status_code = Column(Integer, nullable=True)
+    reason = Column(Text, nullable=True)
+    started_at = Column(String, nullable=False, index=True)
+    resolved_at = Column(String, nullable=True)
+    ai_summary = Column(Text, nullable=True)
+    ai_suggested_action = Column(Text, nullable=True)
 
 class MetricRaw(Base):
     __tablename__ = "metrics_raw"
@@ -229,8 +249,13 @@ def init_db():
         ("Server", "heartbeat_interval_seconds", 'ALTER TABLE "Server" ADD COLUMN heartbeat_interval_seconds INTEGER'),
         ("Server", "dns_record_type", 'ALTER TABLE "Server" ADD COLUMN dns_record_type VARCHAR DEFAULT \'A\''),
         ("Server", "last_heartbeat_at", 'ALTER TABLE "Server" ADD COLUMN last_heartbeat_at VARCHAR'),
+        ("Server", "anomaly_alerts_enabled", 'ALTER TABLE "Server" ADD COLUMN anomaly_alerts_enabled BOOLEAN NOT NULL DEFAULT TRUE'),
         ("users", "session_version", 'ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0'),
         ("HealthChecks", "telemetry_json", 'ALTER TABLE "HealthChecks" ADD COLUMN telemetry_json VARCHAR'),
+        ("HealthChecks", "is_anomaly", 'ALTER TABLE "HealthChecks" ADD COLUMN is_anomaly BOOLEAN NOT NULL DEFAULT FALSE'),
+        ("HealthChecks", "anomaly_score", 'ALTER TABLE "HealthChecks" ADD COLUMN anomaly_score DOUBLE PRECISION'),
+        ("incidents", "ai_summary", 'ALTER TABLE incidents ADD COLUMN ai_summary TEXT'),
+        ("incidents", "ai_suggested_action", 'ALTER TABLE incidents ADD COLUMN ai_suggested_action TEXT'),
         ("notification_channels", "server_id", 'ALTER TABLE notification_channels ADD COLUMN server_id INTEGER'),
     )
     with engine.begin() as conn:
