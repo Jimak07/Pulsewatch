@@ -21,6 +21,20 @@ DATABASE_URL = DATABASE_URL.strip()
 
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+elif DATABASE_URL.startswith("postgres+"):
+    DATABASE_URL = DATABASE_URL.replace("postgres+", "postgresql+", 1)
+
+if DATABASE_URL.startswith("postgresql://"):
+    # SQLAlchemy 2.1+ defaults postgresql:// to psycopg (v3); fall back to
+    # psycopg2 when running in an environment that only has psycopg2 installed.
+    try:
+        import psycopg  # noqa: F401
+    except ImportError:
+        try:
+            import psycopg2  # noqa: F401
+            DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
+        except ImportError:
+            pass
 
 engine = create_engine(DATABASE_URL)
 

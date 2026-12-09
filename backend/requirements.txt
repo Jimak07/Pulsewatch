@@ -8,6 +8,7 @@ python-jose[cryptography]
 pyjwt
 bcrypt
 python-dotenv
+psycopg[binary]
 psycopg2-binary
 sqlalchemy
 psutil
