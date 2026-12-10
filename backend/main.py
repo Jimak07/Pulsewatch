@@ -2360,14 +2360,15 @@ async def async_monitoring_job():
     finally:
         db.close()
 
+    pending_alert_tasks = []
     if transitions:
-        asyncio.create_task(handle_outage_transitions_with_triage(transitions))
+        pending_alert_tasks.append(asyncio.create_task(handle_outage_transitions_with_triage(transitions)))
 
     if ssl_warnings:
-        asyncio.create_task(dispatch_state_transition_alerts(ssl_warnings))
+        pending_alert_tasks.append(asyncio.create_task(dispatch_state_transition_alerts(ssl_warnings)))
 
     if anomaly_warnings:
-        asyncio.create_task(dispatch_state_transition_alerts(anomaly_warnings))
+        pending_alert_tasks.append(asyncio.create_task(dispatch_state_transition_alerts(anomaly_warnings)))
 
     try:
         metrics_map = {
@@ -2405,6 +2406,9 @@ async def async_monitoring_job():
             })
     except Exception as e:
         print(f"[WEBSOCKET BROADCAST ERROR] {e}", flush=True)
+
+    if pending_alert_tasks:
+        await asyncio.gather(*pending_alert_tasks, return_exceptions=True)
 
     print(f"[MONITORING] Finished cycle for {len(server_list)} server(s) at {timestamp}.", flush=True)
 
