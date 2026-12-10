@@ -14,7 +14,7 @@ import httpx
 logger = logging.getLogger("pulsewatch.ai_triage")
 
 DEFAULT_NIM_BASE_URL = "https://integrate.api.nvidia.com/v1"
-DEFAULT_NIM_MODEL = "meta/llama-3.1-8b-instruct"
+DEFAULT_NIM_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 DEFAULT_TRIAGE_TIMEOUT_SECONDS = 8.0
 
 SYSTEM_PROMPT = (
@@ -99,7 +99,7 @@ async def _call_nim_chat_completions(
         },
     }
 
-    body = {
+    body: dict[str, Any] = {
         "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -112,8 +112,12 @@ async def _call_nim_chat_completions(
             },
         ],
         "temperature": 0.2,
-        "max_tokens": 220,
+        "max_tokens": 512,
     }
+    if "nemotron" in model.lower():
+        # Nemotron reasoning models spend max_tokens on thinking unless disabled,
+        # which can leave message.content empty or exceed the 8s triage timeout.
+        body["chat_template_kwargs"] = {"enable_thinking": False}
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
