@@ -326,3 +326,110 @@ def test_database_level_cascade_removes_pinned_channels_with_the_monitor_row():
         db.close()
 
     assert remaining_urls == ["https://hooks.test/other-monitor", "https://hooks.test/global"]
+
+
+def test_mask_webhook_url_hides_tokens_across_providers():
+    discord = (
+        "https://discord.com/api/webhooks/"
+        + "1580000000000000000/"
+        + "SyntheticDiscordTokenForMaskTestCoXW"
+    )
+    assert main.mask_webhook_url(discord) == "https://discord.com/api/webhooks/1580.../****CoXW"
+    assert "SyntheticDiscordTokenForMaskTest" not in main.mask_webhook_url(discord)
+
+    slack = (
+        "https://hooks.slack.com"
+        + "/services/"
+        + "T00000000/"
+        + "B00000000/"
+        + "SyntheticSlackWebhookToken123456"
+    )
+    assert main.mask_webhook_url(slack) == "https://hooks.slack.com/services/****"
+    assert "T00000000" not in main.mask_webhook_url(slack)
+    assert "SyntheticSlackWebhookToken123456" not in main.mask_webhook_url(slack)
+
+    telegram = (
+        "https://api.telegram.org/"
+        + "bot123456789:SyntheticTelegramTokenXYZ"
+        + "/sendMessage?chat_id=-100999999"
+    )
+    masked_tg = main.mask_webhook_url(telegram)
+    assert masked_tg == "https://api.telegram.org/bot****/sendMessage?chat_id=****"
+    assert "123456789" not in masked_tg
+    assert "SyntheticTelegramTokenXYZ" not in masked_tg
+    assert "-100999999" not in masked_tg
+
+    generic = "https://hooks.test/ingest?token=supersecret123&env=prod"
+    masked_generic = main.mask_webhook_url(generic)
+    assert masked_generic == "https://hooks.test/ingest?token=****&env=****"
+    assert "supersecret123" not in masked_generic
+
+
+def test_dispatch_logs_mask_webhook_tokens_without_altering_outbound_url(capsys):
+    secret_urls = {
+        "discord": (
+            "https://discord.com/api/webhooks/"
+            + "1580000000000000000/"
+            + "SyntheticDiscordTokenForMaskTestCoXW"
+        ),
+        "slack": (
+            "https://hooks.slack.com"
+            + "/services/"
+            + "T01234567/"
+            + "B01234567/"
+            + "SyntheticSlackToken999"
+        ),
+        "telegram": (
+            "https://api.telegram.org/"
+            + "bot987654321:SyntheticTelegramTokenXYZ"
+            + "/sendMessage?chat_id=-100123456"
+        ),
+        "webhook": "https://hooks.test/webhooks/secret-webhook-token-abc?auth=topsecret",
+    }
+    secret_fragments = [
+        "SyntheticDiscordTokenForMaskTest",
+        "SyntheticSlackToken999",
+        "T01234567",
+        "987654321:SyntheticTelegramTokenXYZ",
+        "secret-webhook-token-abc",
+        "topsecret",
+    ]
+
+    for channel_type, url in secret_urls.items():
+        recorder = Recorder((204,))
+
+        async def run_ok():
+            async with recorder.client:
+                await main.dispatch_single_notification(
+                    recorder.client,
+                    {"channel_type": channel_type, "destination_url": url},
+                    DOWN_ALERT,
+                )
+
+        asyncio.run(run_ok())
+        assert recorder.urls == [url]
+
+    # Also verify retry and failure log lines mask the token.
+    failing_recorder = Recorder((500,))
+
+    async def run_fail():
+        async with failing_recorder.client:
+            await main.dispatch_single_notification(
+                failing_recorder.client,
+                {"channel_type": "discord", "destination_url": secret_urls["discord"]},
+                DOWN_ALERT,
+            )
+
+    asyncio.run(run_fail())
+    assert failing_recorder.urls == [secret_urls["discord"]] * main.ALERT_DISPATCH_ATTEMPTS
+
+    captured = capsys.readouterr().out
+    assert "[DISPATCH DISCORD]" in captured
+    assert "[DISPATCH SLACK]" in captured
+    assert "[DISPATCH TELEGRAM]" in captured
+    assert "[DISPATCH WEBHOOK]" in captured
+    assert "[DISPATCH RETRY]" in captured
+    assert "[DISPATCH FAILED]" in captured
+    for secret in secret_fragments:
+        assert secret not in captured
+

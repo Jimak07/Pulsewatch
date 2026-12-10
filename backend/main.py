@@ -22,6 +22,7 @@ import json
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Optional
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 import asyncio
 import httpx
@@ -637,8 +638,75 @@ def _truncate_field(value, limit: int) -> str:
         return text
     return text[: max(0, limit - 3)] + "..."
 
+
+def mask_webhook_url(url: str) -> str:
+    """Return a log-safe webhook URL with sensitive path tokens and query values masked."""
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    try:
+        parsed = urlsplit(raw)
+    except ValueError:
+        return "****"
+    if not parsed.scheme or not parsed.netloc:
+        return "****"
+
+    hostname = (parsed.hostname or "").lower()
+    netloc = parsed.netloc
+    if parsed.username is not None or parsed.password is not None:
+        host_part = f"[{hostname}]" if ":" in hostname else hostname
+        if parsed.port is not None:
+            host_part = f"{host_part}:{parsed.port}"
+        netloc = f"***:***@{host_part}"
+
+    segments = [seg for seg in parsed.path.split("/") if seg]
+    masked_segments: list[str] = []
+
+    if hostname in {"discord.com", "discordapp.com"} or hostname.endswith((".discord.com", ".discordapp.com")):
+        # Standard Discord webhook: /api/webhooks/<id>/<token>
+        if len(segments) >= 4 and segments[0] == "api" and segments[1] == "webhooks":
+            webhook_id = segments[2]
+            masked_id = f"{webhook_id[:4]}..." if len(webhook_id) > 6 else webhook_id
+            token = segments[3]
+            masked_token = f"****{token[-4:]}" if len(token) > 4 else "****"
+            masked_segments = ["api", "webhooks", masked_id, masked_token]
+            if len(segments) > 4:
+                masked_segments.extend("****" for _ in segments[4:])
+        else:
+            masked_segments = [segments[0], *("****" for _ in segments[1:])] if segments else []
+    elif hostname == "hooks.slack.com" or hostname.endswith(".slack.com"):
+        # Slack webhook: /services/T.../B.../X... -> /services/****
+        if segments and segments[0] == "services":
+            masked_segments = ["services", "****"] if len(segments) > 1 else ["services"]
+        else:
+            masked_segments = [segments[0], *("****" for _ in segments[1:])] if segments else []
+    elif hostname == "api.telegram.org" or any(seg.startswith("bot") and ":" in seg for seg in segments):
+        for seg in segments:
+            if seg.startswith("bot") and ":" in seg:
+                masked_segments.append("bot****")
+            else:
+                masked_segments.append(seg)
+    else:
+        if len(segments) >= 2:
+            masked_segments = [segments[0], *("****" for _ in segments[1:])]
+        elif len(segments) == 1:
+            masked_segments = [segments[0]] if parsed.query else ["****"]
+
+    masked_path = "/" + "/".join(masked_segments) if masked_segments else (parsed.path or "")
+    masked_query = ""
+    if parsed.query:
+        pairs = parse_qsl(parsed.query, keep_blank_values=True)
+        if pairs:
+            masked_query = "&".join(f"{k}=****" for k, _ in pairs)
+        else:
+            masked_query = "****"
+
+    return urlunsplit((parsed.scheme, netloc, masked_path, masked_query, ""))
+
+
 async def post_alert_with_retries(client: httpx.AsyncClient, url: str, payload: dict) -> Optional[httpx.Response]:
     """POST an alert payload, retrying transient delivery failures with backoff."""
+    masked_url = mask_webhook_url(url)
     last_error = None
     for attempt in range(1, ALERT_DISPATCH_ATTEMPTS + 1):
         try:
@@ -647,14 +715,15 @@ async def post_alert_with_retries(client: httpx.AsyncClient, url: str, payload: 
                 return response
             last_error = f"HTTP {response.status_code}"
         except httpx.HTTPError as exc:
-            last_error = str(exc) or exc.__class__.__name__
+            err_text = str(exc) or exc.__class__.__name__
+            last_error = err_text.replace(url, masked_url) if url else err_text
         print(
-            f"[DISPATCH RETRY] {url} not delivered ({last_error}); attempt {attempt}/{ALERT_DISPATCH_ATTEMPTS}.",
+            f"[DISPATCH RETRY] {masked_url} not delivered ({last_error}); attempt {attempt}/{ALERT_DISPATCH_ATTEMPTS}.",
             flush=True,
         )
         if attempt < ALERT_DISPATCH_ATTEMPTS:
             await asyncio.sleep(ALERT_DISPATCH_BACKOFF_SECONDS * (2 ** (attempt - 1)))
-    print(f"[DISPATCH FAILED] Giving up on {url} after {ALERT_DISPATCH_ATTEMPTS} attempt(s): {last_error}", flush=True)
+    print(f"[DISPATCH FAILED] Giving up on {masked_url} after {ALERT_DISPATCH_ATTEMPTS} attempt(s): {last_error}", flush=True)
     return None
 
 async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict, alert_data: dict):
@@ -675,6 +744,8 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
     ai_summary = alert_data.get("ai_summary")
     ai_suggested_action = alert_data.get("ai_suggested_action")
     emoji = "⚠️" if (is_ssl or is_anomaly) else ("🔴" if is_down else "🟢")
+
+    masked_destination = destination if channel_type == "email" else mask_webhook_url(destination)
 
     try:
         if channel_type == "email":
@@ -715,7 +786,7 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
             }
             res = await post_alert_with_retries(client, destination, payload)
             if res is not None:
-                print(f"[DISPATCH DISCORD] Status {res.status_code} for {destination}", flush=True)
+                print(f"[DISPATCH DISCORD] Status {res.status_code} for {masked_destination}", flush=True)
         elif channel_type == "slack":
             if is_ssl:
                 msg_txt = f"⚠️ *[PulseWatch SSL Warning]* SSL Certificate for *{hostname}* ({alert_data.get('target_address')}) will expire in *{alert_data.get('ssl_days_remaining')} day(s)* on {alert_data.get('ssl_expiry_date')}."
@@ -733,7 +804,7 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
             payload = {"text": msg_txt, "blocks": blocks}
             res = await post_alert_with_retries(client, destination, payload)
             if res is not None:
-                print(f"[DISPATCH SLACK] Status {res.status_code} for {destination}", flush=True)
+                print(f"[DISPATCH SLACK] Status {res.status_code} for {masked_destination}", flush=True)
         elif channel_type == "telegram":
             event_name = (
                 "ssl.expiration_warning"
@@ -756,7 +827,7 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
                 payload["ai_suggested_action"] = ai_suggested_action
             res = await post_alert_with_retries(client, destination, payload)
             if res is not None:
-                print(f"[DISPATCH TELEGRAM] Status {res.status_code} for {destination}", flush=True)
+                print(f"[DISPATCH TELEGRAM] Status {res.status_code} for {masked_destination}", flush=True)
         else:
             event_name = (
                 "ssl.expiration_warning"
@@ -786,9 +857,10 @@ async def dispatch_single_notification(client: httpx.AsyncClient, channel: dict,
                 payload["latency_ms"] = alert_data.get("latency_ms")
             res = await post_alert_with_retries(client, destination, payload)
             if res is not None:
-                print(f"[DISPATCH WEBHOOK] Status {res.status_code} for {destination}", flush=True)
+                print(f"[DISPATCH WEBHOOK] Status {res.status_code} for {masked_destination}", flush=True)
     except Exception as e:
-        print(f"[DISPATCH ERROR] Failed to send alert to {channel_type} ({destination}): {e}", flush=True)
+        err_msg = str(e).replace(destination, masked_destination) if destination else str(e)
+        print(f"[DISPATCH ERROR] Failed to send alert to {channel_type} ({masked_destination}): {err_msg}", flush=True)
 
 async def dispatch_state_transition_alerts(transitions: list[dict]):
     if not transitions:
