@@ -54,9 +54,11 @@ import {
   Sliders,
   Database,
   Key,
+  ArrowLeft,
 } from 'lucide-react';
 
 import AddMonitorModal from './AddMonitorModal.jsx';
+import LandingPage from './pages/LandingPage.jsx';
 import { Button } from './components/ui/button';
 import { Badge } from './components/ui/badge';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './components/ui/card';
@@ -295,6 +297,16 @@ function AuthScreen() {
 
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-black flex flex-col items-center justify-center p-4 font-sans text-neutral-950 dark:text-neutral-50 relative selection:bg-neutral-900 selection:text-white dark:selection:bg-white dark:selection:text-black">
+      <div className="absolute top-6 left-6">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 shadow-sm transition-colors hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-900 dark:hover:text-neutral-50"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Back to Home</span>
+        </Link>
+      </div>
+
       <div className="absolute top-6 right-6">
         <Button
           variant="outline"
@@ -2996,9 +3008,9 @@ function Layout({ children }) {
 
             <nav className="space-y-1">
               <Link
-                to="/"
+                to="/dashboard"
                 className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                  location.pathname === '/'
+                  location.pathname === '/dashboard' || location.pathname === '/app'
                     ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-950 shadow-sm'
                     : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-900 dark:hover:text-neutral-100'
                 }`}
@@ -3111,7 +3123,26 @@ function Layout({ children }) {
   );
 }
 
-function ProtectedApp() {
+function LandingRoute() {
+  const { user } = useAuth();
+  return <LandingPage isAuthenticated={Boolean(user)} />;
+}
+
+function LoginRoute() {
+  const { user, sessionLoading } = useAuth();
+
+  if (sessionLoading) {
+    return <EkgLoadingScreen />;
+  }
+
+  if (user) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <AuthScreen />;
+}
+
+function ProtectedPage({ children }) {
   const { user, sessionLoading } = useAuth();
 
   if (sessionLoading) {
@@ -3122,17 +3153,7 @@ function ProtectedApp() {
     return <AuthScreen />;
   }
 
-  return (
-    <Layout>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/analytics" element={<Analytics />} />
-        <Route path="/incidents" element={<Incidents />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Layout>
-  );
+  return <Layout>{children}</Layout>;
 }
 
 function App() {
@@ -3140,7 +3161,44 @@ function App() {
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <ProtectedApp />
+          <Routes>
+            <Route path="/" element={<LandingRoute />} />
+            <Route path="/login" element={<LoginRoute />} />
+            <Route path="/app" element={<Navigate to="/dashboard" replace />} />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedPage>
+                  <Dashboard />
+                </ProtectedPage>
+              }
+            />
+            <Route
+              path="/analytics"
+              element={
+                <ProtectedPage>
+                  <Analytics />
+                </ProtectedPage>
+              }
+            />
+            <Route
+              path="/incidents"
+              element={
+                <ProtectedPage>
+                  <Incidents />
+                </ProtectedPage>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedPage>
+                  <Settings />
+                </ProtectedPage>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>
