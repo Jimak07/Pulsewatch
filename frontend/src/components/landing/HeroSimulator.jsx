@@ -14,18 +14,18 @@ import { cn } from '../../lib/utils';
 const SIMULATOR_STATES = {
   operational: {
     id: 'operational',
-    tabLabel: 'Operational',
+    tabLabel: 'Online',
     tabCode: '200 OK',
     dotClass: 'bg-emerald-500',
-    statusLabel: 'Operational',
+    statusLabel: 'Online',
     statusTextClass: 'text-emerald-400',
     httpBadge: '200 OK',
     httpBadgeClass:
       'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
     latency: '118 ms',
-    latencyDelta: '+2 ms vs baseline',
+    latencyDelta: 'Normal speed',
     uptime: '100.0%',
-    tlsDays: '74d',
+    tlsDays: '74d left',
     tlsClass: 'text-emerald-400 border-emerald-500/25 bg-emerald-500/10',
     anomalyBadge: null,
     bars: Array.from({ length: 32 }, (_, idx) => ({
@@ -39,25 +39,25 @@ const SIMULATOR_STATES = {
     footer: {
       type: 'operational',
       summary:
-        'Isolation Forest baseline locked (n=320 samples) · Rolling latency variance within normal envelope (+0.0942).',
+        'Everything looks normal. Pages are loading at steady speed with zero slowdowns.',
     },
   },
   degraded: {
     id: 'degraded',
-    tabLabel: 'Silent Degradation',
-    tabCode: 'Degraded · Anomaly',
+    tabLabel: 'Running Slow',
+    tabCode: 'Early Warning',
     dotClass: 'bg-amber-500',
-    statusLabel: 'Operational · Degraded',
+    statusLabel: 'Online · Running Slow',
     statusTextClass: 'text-amber-400',
     httpBadge: '200 OK',
     httpBadgeClass:
       'border-amber-500/30 bg-amber-500/10 text-amber-300',
     latency: '486 ms',
-    latencyDelta: '+312% above 118 ms baseline',
+    latencyDelta: '4x slower than normal (118 ms)',
     uptime: '100.0%',
-    tlsDays: '74d',
+    tlsDays: '74d left',
     tlsClass: 'text-emerald-400 border-emerald-500/25 bg-emerald-500/10',
-    anomalyBadge: 'Isolation Forest Anomaly Detected',
+    anomalyBadge: 'Slowdown Detected',
     bars: Array.from({ length: 32 }, (_, idx) => {
       const isDegradedBar = idx >= 27;
       const isWarmup = idx === 25 || idx === 26;
@@ -73,27 +73,27 @@ const SIMULATOR_STATES = {
     footer: {
       type: 'anomaly',
       score: '-0.1842',
-      streak: '3 / 3 abnormal pings',
+      streak: '3 slow checks in a row',
       summary:
-        'Endpoint still returns HTTP 200, but Isolation Forest flagged 3 consecutive latency anomalies. Warning dispatched before customers hit timeouts.',
+        'Your site is still loading (HTTP 200), but it suddenly got 4x slower. Pulsewatch sends an early warning before visitors start seeing errors.',
     },
   },
   outage: {
     id: 'outage',
-    tabLabel: 'Confirmed Outage',
+    tabLabel: 'Down',
     tabCode: '500 Error',
     dotClass: 'bg-rose-500',
-    statusLabel: 'Outage · Strike 3/3',
+    statusLabel: 'Down · 3 checks failed',
     statusTextClass: 'text-rose-400',
-    httpBadge: '500 Internal Server Error',
+    httpBadge: '500 Server Error',
     httpBadgeClass:
       'border-rose-500/30 bg-rose-500/10 text-rose-300',
-    latency: 'Timeout (8000 ms)',
-    latencyDelta: 'Debounced after 3 consecutive failures',
+    latency: 'Timed out (8000 ms)',
+    latencyDelta: 'Confirmed after 3 failed checks',
     uptime: '90.6%',
-    tlsDays: '74d',
+    tlsDays: '74d left',
     tlsClass: 'text-emerald-400 border-emerald-500/25 bg-emerald-500/10',
-    anomalyBadge: 'UP -> DOWN Transition',
+    anomalyBadge: 'Site Went Down',
     bars: Array.from({ length: 32 }, (_, idx) => {
       const isDown = idx >= 29;
       const isPreAnomaly = idx >= 26 && idx < 29;
@@ -109,10 +109,10 @@ const SIMULATOR_STATES = {
     footer: {
       type: 'triage',
       rootCause:
-        'Checkout API returned HTTP 500 across 3 consecutive probes immediately following a 4x latency ramp (118 ms -> 510 ms), indicating upstream DB pool exhaustion.',
+        'Your Checkout page started returning HTTP 500 errors across 3 checks right after response time jumped from 118 ms to 510 ms—a strong sign the database connection pool ran out of room.',
       nextStep:
-        'Inspect active connections in `pg_stat_activity` on `db-primary-01` and verify PgBouncer max_client_conn limits.',
-      channels: 'Dispatched to #prod-alerts (Discord) & #ops-oncall (Slack)',
+        'Check active database connections on db-primary-01 and see if the connection limit is full.',
+      channels: 'Sent to #prod-alerts (Discord) & #ops-oncall (Slack)',
     },
   },
 };
@@ -130,7 +130,7 @@ export function HeroSimulator() {
       {/* Interactive 3-state simulator switcher */}
       <div
         role="tablist"
-        aria-label="Interactive monitor state simulator"
+        aria-label="Try different monitor states"
         className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#0F0F12]/90 p-1.5 backdrop-blur-md shadow-lg"
       >
         {Object.values(SIMULATOR_STATES).map((item) => {
@@ -170,7 +170,6 @@ export function HeroSimulator() {
 
       {/* Product Window Mockup */}
       <div className="relative rounded-2xl border border-white/10 bg-[#0F0F12] shadow-[0_25px_80px_-20px_rgba(0,0,0,0.85)] overflow-hidden text-left">
-        {/* Subtle top gradient hairline */}
         <div
           className={cn(
             'h-[2px] w-full transition-colors duration-300',
@@ -192,7 +191,7 @@ export function HeroSimulator() {
             <div className="flex items-center gap-2 min-w-0">
               <Activity className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
               <span className="font-mono text-xs font-semibold text-zinc-200 truncate">
-                pulsewatch / fleet / prod-checkout-api
+                Pulsewatch / Your Monitors / Checkout Page
               </span>
             </div>
           </div>
@@ -205,10 +204,10 @@ export function HeroSimulator() {
               )}
             >
               <Lock className="h-3 w-3" />
-              TLS {state.tlsDays}
+              SSL {state.tlsDays}
             </span>
             <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
-              30s poll
+              Checked every 30s
             </span>
           </div>
         </div>
@@ -220,7 +219,7 @@ export function HeroSimulator() {
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded border border-white/15 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
-                  HTTP
+                  Website
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
                   <span
@@ -253,7 +252,7 @@ export function HeroSimulator() {
 
               <div className="flex flex-wrap items-baseline gap-2.5">
                 <h3 className="text-base sm:text-lg font-semibold tracking-tight text-white">
-                  Production Checkout API
+                  Main Checkout API
                 </h3>
                 <span className="font-mono text-xs text-zinc-500">
                   https://api.acme-cloud.io/v1/checkout
@@ -264,7 +263,7 @@ export function HeroSimulator() {
             <div className="flex items-center gap-5 sm:text-right shrink-0">
               <div>
                 <div className="text-[10px] uppercase tracking-wider font-mono text-zinc-500">
-                  HTTP Status
+                  Page Status
                 </div>
                 <div
                   className={cn(
@@ -277,7 +276,7 @@ export function HeroSimulator() {
               </div>
               <div>
                 <div className="text-[10px] uppercase tracking-wider font-mono text-zinc-500">
-                  Latency
+                  Response Time
                 </div>
                 <div className="mt-0.5 font-mono text-base sm:text-lg font-bold text-white">
                   {state.latency}
@@ -330,14 +329,14 @@ export function HeroSimulator() {
                           />
                           <span>
                             {bar.status === 'anomaly'
-                              ? 'AI Anomaly Detected'
+                              ? 'Unusual Slowdown'
                               : bar.status === 'down'
-                              ? 'HTTP 500 · Outage'
-                              : 'HTTP 200 · Normal'}
+                              ? 'HTTP 500 · Down'
+                              : 'HTTP 200 · Online'}
                           </span>
                         </div>
                         <div className="mt-1 flex items-center gap-3 font-mono text-[10px] text-zinc-400">
-                          <span>{bar.latency ? `${bar.latency} ms` : 'Timeout'}</span>
+                          <span>{bar.latency ? `${bar.latency} ms` : 'Timed out'}</span>
                           <span>Score: {bar.score}</span>
                           <span>{bar.time}</span>
                         </div>
@@ -350,8 +349,8 @@ export function HeroSimulator() {
 
             <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
               <span>32 checks ago</span>
-              <span className="text-zinc-300">{state.uptime} uptime (window)</span>
-              <span>Live · Now</span>
+              <span className="text-zinc-300">{state.uptime} uptime</span>
+              <span>Now</span>
             </div>
           </div>
 
@@ -361,7 +360,7 @@ export function HeroSimulator() {
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
               <div className="space-y-0.5 text-xs">
                 <div className="font-medium text-emerald-300">
-                  Telemetry Nominal · Baseline Model Active
+                  Online · Speed Looks Normal
                 </div>
                 <p className="text-zinc-400 font-mono text-[11px] leading-relaxed">
                   {state.footer.summary}
@@ -377,7 +376,7 @@ export function HeroSimulator() {
                 <div className="space-y-1 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-amber-300">
-                      DEGRADED / ANOMALY DETECTED
+                      EARLY SLOWDOWN WARNING
                     </span>
                     <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
                       score {state.footer.score}
@@ -397,21 +396,21 @@ export function HeroSimulator() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-emerald-400">
                   <Cpu className="h-3.5 w-3.5" />
-                  <span>AI Triage &middot; NVIDIA NIM</span>
+                  <span>What Went Wrong &middot; NVIDIA NIM</span>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] text-rose-300">
                   <XCircle className="h-3 w-3" />
-                  Strike 3/3 Confirmed
+                  3 Checks Failed
                 </span>
               </div>
 
               <p className="text-xs sm:text-[13px] text-zinc-100 leading-relaxed">
-                <span className="font-semibold text-white">Root Cause: </span>
+                <span className="font-semibold text-white">Likely Cause: </span>
                 {state.footer.rootCause}
               </p>
 
               <p className="text-xs text-zinc-300 leading-relaxed">
-                <span className="font-semibold text-emerald-300">Recommended Next Step: </span>
+                <span className="font-semibold text-emerald-300">What to Check First: </span>
                 {state.footer.nextStep}
               </p>
 

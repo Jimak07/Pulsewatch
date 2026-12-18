@@ -3,8 +3,8 @@ import { Activity, ShieldCheck, Heart } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 export function EkgLoadingScreen({
-  title = "PULSEWATCH",
-  subtitle = "SYNCHRONIZING INFRASTRUCTURE TELEMETRY",
+  title = "Pulsewatch",
+  subtitle = "Checking your monitors...",
   bpm = 72,
   className,
 }) {
@@ -24,7 +24,7 @@ export function EkgLoadingScreen({
     <div
       role="status"
       aria-live="polite"
-      aria-label="Loading PulseWatch infrastructure telemetry"
+      aria-label="Loading Pulsewatch"
       className={cn(
         "fixed inset-0 z-50 flex flex-col items-center justify-center bg-white text-neutral-900 transition-colors duration-300 dark:bg-black dark:text-neutral-50 font-sans select-none overflow-hidden",
         className
@@ -41,9 +41,9 @@ export function EkgLoadingScreen({
 
       <div className="absolute top-8 left-8 flex items-center gap-3 text-xs font-mono uppercase tracking-widest text-neutral-400 dark:text-neutral-600">
         <Activity className="h-4 w-4 animate-pulse text-emerald-500" />
-        <span>NODE: V-GATEWAY-01</span>
+        <span>Pulsewatch Live</span>
         <span>•</span>
-        <span>SYS: ACTIVE</span>
+        <span>STATUS: ACTIVE</span>
       </div>
 
       <div className="absolute top-8 right-8 flex items-center gap-2 text-xs font-mono text-neutral-400 dark:text-neutral-600">
@@ -104,7 +104,7 @@ export function EkgLoadingScreen({
 
       <div className="absolute bottom-8 flex items-center gap-2 text-[11px] font-mono text-neutral-400 dark:text-neutral-600 tracking-wider">
         <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-        <span>HIGH-AVAILABILITY CLUSTER GUARANTEE</span>
+        <span>24/7 WEBSITE &amp; SERVER MONITORING</span>
       </div>
     </div>
   );

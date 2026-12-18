@@ -323,9 +323,9 @@ function AuthScreen() {
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-neutral-900 text-white dark:bg-neutral-50 dark:text-neutral-950 shadow-lg mb-2">
             <Activity className="h-6 w-6 animate-pulse text-emerald-500" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight font-mono">PULSEWATCH</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight font-mono">Pulsewatch</h1>
           <p className="text-xs uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
-            Enterprise Infrastructure Telemetry
+            Website &amp; Server Monitoring
           </p>
         </div>
 
@@ -377,16 +377,16 @@ function AuthScreen() {
               <form onSubmit={handleVerify2fa} className="space-y-4">
                 <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/60 p-4 text-center space-y-2">
                   <ShieldCheck className="h-8 w-8 mx-auto text-emerald-500" />
-                  <h2 className="text-sm font-bold tracking-tight">Two-Factor Authentication</h2>
+                  <h2 className="text-sm font-bold tracking-tight">Two-Step Verification</h2>
                   <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                    A 6-digit verification code has been dispatched to{' '}
+                    We sent a 6-digit verification code to{' '}
                     <strong className="text-neutral-950 dark:text-neutral-50">{twoFaEmail}</strong>
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-500 text-center">
-                    Enter Verification Code
+                    6-Digit Code
                   </label>
                   <Input
                     type="text"
@@ -401,7 +401,7 @@ function AuthScreen() {
                 </div>
 
                 <Button type="submit" disabled={loading} className="w-full">
-                  {loading ? 'Verifying...' : 'Verify & Continue'}
+                  {loading ? 'Checking code...' : 'Verify & Sign In'}
                 </Button>
 
                 <Button
@@ -415,7 +415,7 @@ function AuthScreen() {
                   }}
                   className="w-full text-xs"
                 >
-                  Back to Login
+                  Back to Sign In
                 </Button>
               </form>
             ) : (
@@ -429,7 +429,7 @@ function AuthScreen() {
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="e.g. devops-admin"
+                    placeholder="e.g. alex"
                   />
                 </div>
 
@@ -448,10 +448,10 @@ function AuthScreen() {
 
                 <Button type="submit" disabled={loading} className="w-full font-bold">
                   {loading
-                    ? 'Authenticating...'
+                    ? 'Signing in...'
                     : isRegister
-                    ? 'Create Tenant Account'
-                    : 'Sign In to Cluster'}
+                    ? 'Create Account'
+                    : 'Sign In'}
                 </Button>
               </form>
             )}
@@ -577,17 +577,17 @@ function AiTriageCallout({ aiSummary, aiSuggestedAction }) {
     <div className="mt-2.5 rounded-lg border border-neutral-200 bg-neutral-50/90 p-3 dark:border-neutral-800 dark:bg-neutral-900/70 space-y-1.5">
       <div className="flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
         <Cpu className="h-3 w-3" />
-        <span>AI Triage &middot; NVIDIA NIM</span>
+        <span>What Went Wrong &middot; AI Summary</span>
       </div>
       {aiSummary && (
         <p className="text-xs text-neutral-900 dark:text-neutral-100 leading-relaxed">
-          <span className="font-semibold">Root Cause: </span>
+          <span className="font-semibold">Likely Cause: </span>
           {aiSummary}
         </p>
       )}
       {aiSuggestedAction && (
         <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
-          <span className="font-semibold text-neutral-800 dark:text-neutral-200">Next Step: </span>
+          <span className="font-semibold text-neutral-800 dark:text-neutral-200">What to Check First: </span>
           {aiSuggestedAction}
         </p>
       )}
@@ -635,7 +635,7 @@ function LatencyTooltipContent({ active, payload, type = 'http' }) {
         : 'MISSED'
       : item.value != null
       ? `${item.value} ms`
-      : 'Unavailable';
+      : 'No data';
 
   return (
     <div className="rounded-lg border border-neutral-200 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-sm dark:border-neutral-800 dark:bg-neutral-950/95 space-y-1.5 min-w-[180px]">
@@ -646,7 +646,7 @@ function LatencyTooltipContent({ active, payload, type = 'http' }) {
       )}
       <div className="flex items-center justify-between gap-4 font-mono">
         <span className="font-sans text-neutral-600 dark:text-neutral-400">
-          {type === 'push' ? 'Heartbeat' : 'Response Time'}
+          {type === 'push' ? 'Check-in' : 'Response Time'}
         </span>
         <span className="font-semibold text-neutral-950 dark:text-neutral-50">
           {valueDisplay}
@@ -656,7 +656,7 @@ function LatencyTooltipContent({ active, payload, type = 'http' }) {
         <div className="pt-1.5 mt-1.5 border-t border-neutral-200 dark:border-neutral-800 space-y-0.5">
           <div className="flex items-center gap-1.5 font-semibold text-amber-600 dark:text-amber-400">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span>AI Anomaly Detected</span>
+            <span>Unusual Slowdown</span>
           </div>
           {point.anomaly_score != null && (
             <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
@@ -697,35 +697,35 @@ function ServerCard({ server, onDelete, onEdit, onToggleAnomalyAlerts }) {
   const badgeText =
     monitorType === 'push'
       ? isUp
-        ? `Heartbeat (${checkedAt ?? 0}s ago)`
-        : 'Missed Heartbeat'
+        ? `Checked in (${checkedAt ?? 0}s ago)`
+        : 'Missed check-in'
       : monitorType === 'dns'
       ? isUp
         ? `Resolved (${telemetry.resolved_value || 'A'})`
-        : 'NXDOMAIN'
+        : 'Domain not found'
       : monitorType === 'ping'
       ? isUp
         ? `Ping ${telemetry.latency_ms ?? '-'} ms`
-        : '100% Packet Loss'
+        : 'No reply (100% loss)'
       : monitorType === 'tcp'
       ? isUp
         ? `Port ${server.port || '-'} Open`
-        : `Port ${server.port || '-'} Closed`
+        : `Port ${server.port || '-'} Unreachable`
       : monitorType === 'smtp'
       ? isUp
-        ? `Mail Gateway Active (:${server.port || 587})`
-        : 'SMTP Unreachable'
+        ? `Mail Server Online (:${server.port || 587})`
+        : 'Mail Server Down'
       : monitorType === 'ssh'
       ? isUp
-        ? 'SSH Port 22 Open'
-        : 'SSH Refused'
+        ? 'SSH Online (Port 22)'
+        : 'SSH Offline'
       : isUp
       ? `${telemetry.status_code || server.expected_status_code || 200} OK`
       : `${telemetry.status_code || 'Connection'} Error`;
 
   const latency =
     monitorType === 'push'
-      ? `Interval: ${server.heartbeat_interval_seconds || '-'}s`
+      ? `Every ${server.heartbeat_interval_seconds || '-'}s`
       : `${telemetry.response_time_ms ?? telemetry.handshake_time_ms ?? telemetry.latency_ms ?? '-'} ms`;
 
   useEffect(() => {
@@ -755,12 +755,12 @@ function ServerCard({ server, onDelete, onEdit, onToggleAnomalyAlerts }) {
                   }`}
                 />
                 <span className={isUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                  {isUp ? 'Operational' : 'Outage'}
+                  {isUp ? 'Online' : 'Down'}
                 </span>
               </span>
               {isDegraded && (
                 <Badge variant="warning" className="font-mono text-[10px]">
-                  {hasCurrentAnomaly ? 'Degraded · Anomaly' : `Anomaly (${recentAnomalyCount})`}
+                  {hasCurrentAnomaly ? 'Running Slow' : `Slowdown (${recentAnomalyCount})`}
                 </Badge>
               )}
             </div>
@@ -806,7 +806,7 @@ function ServerCard({ server, onDelete, onEdit, onToggleAnomalyAlerts }) {
       <CardContent className="space-y-4 flex-grow">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-neutral-500 dark:text-neutral-400 font-medium">Uptime History</span>
+            <span className="text-neutral-500 dark:text-neutral-400 font-medium">Recent Checks</span>
             <span className="font-mono text-[11px] text-neutral-400">{latency}</span>
           </div>
           <HeartbeatStrip history={history} totalBars={32} />
@@ -814,15 +814,15 @@ function ServerCard({ server, onDelete, onEdit, onToggleAnomalyAlerts }) {
 
         <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-neutral-100 dark:border-neutral-900">
           <div className="rounded-md bg-neutral-50 dark:bg-neutral-900/60 p-2">
-            <span className="text-neutral-400 block text-[10px] uppercase font-mono">Telemetry</span>
+            <span className="text-neutral-400 block text-[10px] uppercase font-mono">Last Result</span>
             <span className="font-semibold text-neutral-800 dark:text-neutral-200 truncate block mt-0.5">
               {badgeText}
             </span>
           </div>
           <div className="rounded-md bg-neutral-50 dark:bg-neutral-900/60 p-2">
-            <span className="text-neutral-400 block text-[10px] uppercase font-mono">Role</span>
+            <span className="text-neutral-400 block text-[10px] uppercase font-mono">Group</span>
             <span className="font-semibold text-neutral-800 dark:text-neutral-200 truncate block mt-0.5">
-              {server.server_role || 'Standard'}
+              {server.server_role || 'General'}
             </span>
           </div>
         </div>
@@ -831,7 +831,7 @@ function ServerCard({ server, onDelete, onEdit, onToggleAnomalyAlerts }) {
           <div className="flex items-center justify-between rounded-lg border border-neutral-200 dark:border-neutral-800 p-2 text-xs">
             <span className="flex items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
               <Lock className="h-3 w-3 text-neutral-400" />
-              <span>TLS Certificate</span>
+              <span>SSL Certificate</span>
             </span>
             <Badge
               variant={
@@ -843,7 +843,7 @@ function ServerCard({ server, onDelete, onEdit, onToggleAnomalyAlerts }) {
               }
               className="font-mono text-[11px]"
             >
-              {server.ssl_days_remaining}d remaining
+              {server.ssl_days_remaining}d left
             </Badge>
           </div>
         )}
@@ -857,7 +857,7 @@ function ServerCard({ server, onDelete, onEdit, onToggleAnomalyAlerts }) {
           className="w-full text-xs font-semibold"
         >
           <Eye className="h-3.5 w-3.5 mr-1.5" />
-          Inspect Telemetry
+          View Details
         </Button>
       </CardFooter>
 
@@ -941,15 +941,15 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose, onT
   const metrics =
     type === 'push'
       ? [
-          ['Heartbeat Interval', `${server.heartbeat_interval_seconds || '-'}s`],
-          ['Last Received', server.last_heartbeat_at ? new Date(server.last_heartbeat_at).toLocaleTimeString() : 'Never'],
-          ['Health State', latest?.status ? 'Operational' : 'Overdue'],
+          ['Check-in Every', `${server.heartbeat_interval_seconds || '-'}s`],
+          ['Last Check-in', server.last_heartbeat_at ? new Date(server.last_heartbeat_at).toLocaleTimeString() : 'Never'],
+          ['Status', latest?.status ? 'Online' : 'Late'],
         ]
       : [
-          ['Target Destination', server.target_address || 'N/A'],
-          ['Listening Port', server.port || 'Standard'],
-          ['Latest Latency', latest?.latency != null ? `${latest.latency} ms` : 'Unavailable'],
-          ...(server.ssl_days_remaining != null ? [['SSL Expiration', `${server.ssl_days_remaining} days remaining`]] : []),
+          ['Address', server.target_address || 'N/A'],
+          ['Port', server.port || 'Default'],
+          ['Latest Response Time', latest?.latency != null ? `${latest.latency} ms` : 'No data'],
+          ...(server.ssl_days_remaining != null ? [['SSL Certificate', `${server.ssl_days_remaining} days left`]] : []),
         ];
 
   return (
@@ -966,11 +966,11 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose, onT
                 {type}
               </Badge>
               <Badge variant={server.is_active ? 'success' : 'destructive'}>
-                {server.is_active ? 'Online' : 'Offline'}
+                {server.is_active ? 'Online' : 'Down'}
               </Badge>
               {server.is_active && server.current_anomaly && (
                 <Badge variant="warning" className="font-mono text-[10px]">
-                  AI Anomaly
+                  Running Slow
                 </Badge>
               )}
             </div>
@@ -978,7 +978,7 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose, onT
           </div>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
-              <span className="font-medium hidden sm:inline">Anomaly Alerts</span>
+              <span className="font-medium hidden sm:inline">Slowdown Alerts</span>
               <Switch checked={anomalyAlertsEnabled} onCheckedChange={handleAnomalyToggle} />
             </div>
             <button
@@ -1011,7 +1011,7 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose, onT
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                Latency & Heartbeat Waveform
+                Response Time History
               </h3>
               <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 dark:border-neutral-800 dark:bg-neutral-900">
                 {['24h', '7d', '30d'].map((range) => (
@@ -1074,7 +1074,7 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose, onT
 
           <div className="space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-              Recent Health Events
+              Latest Checks
             </h3>
             <div className="divide-y divide-neutral-200 dark:divide-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden">
               {chartData
@@ -1097,10 +1097,10 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose, onT
                       />
                       <span>
                         {point.is_anomaly && point.status
-                          ? 'Operational (AI Anomaly Detected)'
+                          ? 'Online (Running Slow)'
                           : point.status
-                          ? 'Operational Check Passed'
-                          : 'Health Check Failed'}
+                          ? 'Check passed'
+                          : 'Check failed'}
                       </span>
                     </span>
                     <span className="font-mono text-neutral-400">
@@ -1114,7 +1114,7 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose, onT
           {incidents.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                Downtime Incidents &amp; AI Triage
+                Past Outages &amp; What Went Wrong
               </h3>
               <div className="space-y-2.5">
                 {incidents.slice(0, 5).map((inc) => (
@@ -1147,7 +1147,7 @@ function MonitorDetailsModal({ server, history, authFetch, apiBase, onClose, onT
 
           <div className="flex justify-end pt-2 border-t border-neutral-200 dark:border-neutral-800">
             <Button variant="outline" onClick={onClose}>
-              Dismiss
+              Close
             </Button>
           </div>
         </div>
@@ -1320,48 +1320,48 @@ function Dashboard() {
         <Card>
           <CardContent className="p-5 flex flex-col justify-between">
             <span className="text-xs uppercase font-mono font-medium text-neutral-500">
-              Monitored Nodes
+              Your Monitors
             </span>
             <div className="text-3xl font-extrabold tracking-tight mt-2 font-mono">
               {servers.length}
             </div>
-            <span className="text-[11px] text-neutral-400 mt-1">Multi-tenant fleet</span>
+            <span className="text-[11px] text-neutral-400 mt-1">Websites &amp; servers watched</span>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5 flex flex-col justify-between">
             <span className="text-xs uppercase font-mono font-medium text-emerald-600 dark:text-emerald-400">
-              Operational
+              Online
             </span>
             <div className="text-3xl font-extrabold tracking-tight mt-2 font-mono text-emerald-600 dark:text-emerald-400">
               {operationalCount}
             </div>
-            <span className="text-[11px] text-neutral-400 mt-1">All checks passing</span>
+            <span className="text-[11px] text-neutral-400 mt-1">Up and running</span>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5 flex flex-col justify-between">
             <span className="text-xs uppercase font-mono font-medium text-rose-600 dark:text-rose-400">
-              Active Incidents
+              Down
             </span>
             <div className="text-3xl font-extrabold tracking-tight mt-2 font-mono text-rose-600 dark:text-rose-400">
               {activeAlerts.length}
             </div>
-            <span className="text-[11px] text-neutral-400 mt-1">Outages detected</span>
+            <span className="text-[11px] text-neutral-400 mt-1">Currently offline</span>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5 flex flex-col justify-between">
             <span className="text-xs uppercase font-mono font-medium text-neutral-500">
-              Cluster Availability
+              Overall Uptime
             </span>
             <div className="text-3xl font-extrabold tracking-tight mt-2 font-mono">
               {globalUptime}
             </div>
-            <span className="text-[11px] text-neutral-400 mt-1">Real-time availability</span>
+            <span className="text-[11px] text-neutral-400 mt-1">Online right now</span>
           </CardContent>
         </Card>
       </div>
@@ -1371,7 +1371,7 @@ function Dashboard() {
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
               <AlertTriangle className="h-5 w-5 animate-bounce" />
-              <CardTitle className="text-base font-bold">Active Outage Incidents</CardTitle>
+              <CardTitle className="text-base font-bold">Currently Down</CardTitle>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -1387,7 +1387,7 @@ function Dashboard() {
                     <span className="text-neutral-400 font-mono">({server.target_address})</span>
                   </div>
                   <Badge variant="destructive">
-                    {server.active_incident?.reason || server.telemetry?.error || 'Target Unreachable'}
+                    {server.active_incident?.reason || server.telemetry?.error || 'Could not reach site'}
                   </Badge>
                 </div>
                 <AiTriageCallout
@@ -1408,7 +1408,7 @@ function Dashboard() {
               <CardTitle className="text-base font-bold">Add Monitor</CardTitle>
             </div>
             <CardDescription className="text-xs">
-              Provision automated HTTP, TCP, DNS, SSH, SMTP, PING or Push monitors with SSL tracking.
+              Watch any website, server port, domain record, or scheduled task—including SSL expiry checks.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-0">
@@ -1417,7 +1417,7 @@ function Dashboard() {
               className="w-full font-bold shadow-sm"
             >
               <Plus className="h-4 w-4 mr-1.5" />
-              Create Monitor
+              Add Monitor
             </Button>
           </CardContent>
         </Card>
@@ -1427,14 +1427,14 @@ function Dashboard() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Terminal className="h-5 w-5 text-emerald-500" />
-                <CardTitle className="text-base font-bold">One-Click Agent Daemon</CardTitle>
+                <CardTitle className="text-base font-bold">Server CPU &amp; RAM Monitor</CardTitle>
               </div>
               <Badge variant="outline" className="font-mono text-[10px]">
                 PORT: 8001
               </Badge>
             </div>
             <CardDescription className="text-xs">
-              Deploy the lightweight metric daemon on target machines to monitor CPU & RAM in real time.
+              Install our lightweight script on a Linux server to track CPU and memory usage live.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1457,7 +1457,7 @@ function Dashboard() {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <h2 className="text-lg font-bold tracking-tight">Monitors Fleet</h2>
+            <h2 className="text-lg font-bold tracking-tight">Your Monitors</h2>
             <Badge variant="outline" className="font-mono text-xs">
               {filteredServers.length} / {servers.length}
             </Badge>
@@ -1469,7 +1469,7 @@ function Dashboard() {
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search hostname or IP..."
+                placeholder="Search by name or address..."
                 className="pl-9 h-9 text-xs"
               />
             </div>
@@ -1479,14 +1479,14 @@ function Dashboard() {
               onChange={(e) => setProtocolFilter(e.target.value)}
               className="h-9 rounded-md border border-neutral-200 bg-transparent px-3 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-950 dark:border-neutral-800 dark:focus-visible:ring-neutral-300"
             >
-              <option value="all">All Protocols</option>
-              <option value="http">HTTP(S)</option>
-              <option value="tcp">TCP</option>
-              <option value="dns">DNS</option>
-              <option value="ping">PING</option>
-              <option value="ssh">SSH</option>
-              <option value="smtp">SMTP</option>
-              <option value="push">PUSH</option>
+              <option value="all">All Types</option>
+              <option value="http">Website (HTTP/S)</option>
+              <option value="tcp">Server Port (TCP)</option>
+              <option value="dns">Domain (DNS)</option>
+              <option value="ping">Server Ping</option>
+              <option value="ssh">SSH Access</option>
+              <option value="smtp">Email Server</option>
+              <option value="push">Check-in (Push)</option>
             </select>
           </div>
         </div>
@@ -1495,9 +1495,9 @@ function Dashboard() {
           <Card className="border-dashed p-12 text-center space-y-3">
             <Server className="h-8 w-8 mx-auto text-neutral-400" />
             <div className="space-y-1">
-              <p className="text-sm font-semibold">No monitors match your criteria</p>
+              <p className="text-sm font-semibold">No monitors found</p>
               <p className="text-xs text-neutral-500">
-                Create your first monitor or adjust your search filter above.
+                Add your first website or server, or clear your search filter above.
               </p>
             </div>
             <Button size="sm" onClick={() => setIsMonitorModalOpen(true)}>
@@ -1633,9 +1633,9 @@ function Analytics() {
         <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-0.5">
             <span className="text-xs uppercase font-mono font-medium text-neutral-500">
-              Active Telemetry Node
+              Selected Monitor
             </span>
-            <h3 className="text-sm font-bold">Select Target Monitor</h3>
+            <h3 className="text-sm font-bold">Pick a monitor to inspect</h3>
           </div>
           <select
             value={selectedServer}
@@ -1660,7 +1660,7 @@ function Analytics() {
             <Card key={timeframe}>
               <CardContent className="p-5 flex flex-col items-center text-center">
                 <span className="text-xs uppercase font-mono font-medium text-neutral-500">
-                  {timeframe} Availability
+                  {timeframe} Uptime
                 </span>
                 <span
                   className={`text-3xl font-extrabold tracking-tight mt-2 font-mono ${
@@ -1677,7 +1677,7 @@ function Analytics() {
                   variant={isOptimal ? 'success' : isWarning ? 'warning' : 'destructive'}
                   className="mt-2 text-[10px]"
                 >
-                  {isOptimal ? 'SLA Met' : isWarning ? 'Degraded' : 'Critical Outage'}
+                  {isOptimal ? 'Healthy' : isWarning ? 'Some Drops' : 'Major Downtime'}
                 </Badge>
               </CardContent>
             </Card>
@@ -1689,9 +1689,9 @@ function Analytics() {
         <CardHeader className="pb-2">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-base font-bold">Historical Uptime Timeline</CardTitle>
+              <CardTitle className="text-base font-bold">Uptime Over Time</CardTitle>
               <CardDescription className="text-xs">
-                State transition history across selected time boundary.
+                Shows when this monitor was online or down.
               </CardDescription>
             </div>
             <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 dark:border-neutral-800 dark:bg-neutral-900">
@@ -1770,14 +1770,14 @@ function Analytics() {
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <CardTitle className="text-base font-bold">Latency &amp; AI Anomaly Telemetry</CardTitle>
+              <CardTitle className="text-base font-bold">Response Time &amp; Slowdown Warnings</CardTitle>
               <CardDescription className="text-xs">
-                Response time curve with Isolation Forest anomaly markers.
+                Tracks page speed over time and highlights unusual slowdowns in amber.
               </CardDescription>
             </div>
             {anomalyCount > 0 && (
               <Badge variant="warning" className="font-mono text-[10px]">
-                {anomalyCount} Anomaly Point{anomalyCount === 1 ? '' : 's'}
+                {anomalyCount} Slowdown{anomalyCount === 1 ? '' : 's'}
               </Badge>
             )}
           </div>
@@ -1832,10 +1832,10 @@ function Analytics() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Cpu className="h-4 w-4 text-neutral-900 dark:text-neutral-100" />
-                <CardTitle className="text-sm font-bold">CPU Load Dynamics</CardTitle>
+                <CardTitle className="text-sm font-bold">CPU Usage</CardTitle>
                 {latestMetrics.cpu !== null && (
                   <Badge variant="outline" className="font-mono text-[10px]">
-                    {latestMetrics.cpu.toFixed(1)}% Current
+                    {latestMetrics.cpu.toFixed(1)}% Now
                   </Badge>
                 )}
               </div>
@@ -1904,10 +1904,10 @@ function Analytics() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <HardDrive className="h-4 w-4 text-neutral-900 dark:text-neutral-100" />
-                <CardTitle className="text-sm font-bold">RAM Memory Allocation</CardTitle>
+                <CardTitle className="text-sm font-bold">Memory (RAM) Usage</CardTitle>
                 {latestMetrics.ram !== null && (
                   <Badge variant="outline" className="font-mono text-[10px]">
-                    {latestMetrics.ram.toFixed(1)}% Current
+                    {latestMetrics.ram.toFixed(1)}% Now
                   </Badge>
                 )}
               </div>
@@ -1976,20 +1976,20 @@ function Analytics() {
         <CardHeader>
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <CardTitle className="text-base font-bold">Incident &amp; AI Triage History</CardTitle>
+              <CardTitle className="text-base font-bold">Past Outages &amp; What Went Wrong</CardTitle>
               <CardDescription className="text-xs">
-                Confirmed UP &rarr; DOWN transitions for the selected monitor.
+                Confirmed outages for this monitor, with AI summaries.
               </CardDescription>
             </div>
             <Badge variant="outline" className="font-mono text-[10px]">
-              {incidents.length} Event{incidents.length === 1 ? '' : 's'}
+              {incidents.length} Outage{incidents.length === 1 ? '' : 's'}
             </Badge>
           </div>
         </CardHeader>
         <CardContent>
           {incidents.length === 0 ? (
             <p className="text-xs text-neutral-500 text-center py-6 border border-dashed rounded-xl">
-              No downtime incidents recorded for this monitor yet.
+              No outages recorded for this monitor yet.
             </p>
           ) : (
             <div className="space-y-3">
@@ -2061,16 +2061,16 @@ function Incidents() {
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-base font-bold">Incident &amp; Alert History</CardTitle>
+              <CardTitle className="text-base font-bold">Outage History</CardTitle>
               <CardDescription className="text-xs">
-                Confirmed outages after 3-strike debouncing, enriched with NVIDIA NIM root-cause triage.
+                Confirmed outages (after 3 failed checks in a row), with plain-English AI summaries.
               </CardDescription>
             </div>
             <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-100 p-0.5 dark:border-neutral-800 dark:bg-neutral-900">
               {[
                 { id: 'all', label: 'All' },
-                { id: 'DOWN', label: 'Active' },
-                { id: 'RESOLVED', label: 'Resolved' },
+                { id: 'DOWN', label: 'Down Now' },
+                { id: 'RESOLVED', label: 'Back Online' },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -2090,13 +2090,13 @@ function Incidents() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-xs text-neutral-500 py-8 text-center">Loading incident history...</p>
+            <p className="text-xs text-neutral-500 py-8 text-center">Loading outages...</p>
           ) : filteredIncidents.length === 0 ? (
             <div className="border border-dashed rounded-xl py-10 text-center space-y-1.5">
               <CheckCircle2 className="h-7 w-7 mx-auto text-neutral-400" />
-              <p className="text-sm font-semibold">No incidents found</p>
+              <p className="text-sm font-semibold">No outages yet</p>
               <p className="text-xs text-neutral-500">
-                Confirmed UP &rarr; DOWN transitions will appear here with AI root-cause diagnosis.
+                When a monitor goes down, it will show up here with an AI summary of what went wrong.
               </p>
             </div>
           ) : (
@@ -2223,7 +2223,7 @@ function Settings() {
   };
 
   const monitorLabel = (serverId) => {
-    if (serverId === null || serverId === undefined) return 'All Monitors (Global)';
+    if (serverId === null || serverId === undefined) return 'All Monitors';
     const match = monitors.find((m) => String(m.server_id) === String(serverId));
     return match ? match.hostname : `Monitor #${serverId}`;
   };
@@ -2372,7 +2372,7 @@ function Settings() {
     }
 
     if (!usernameOtp) {
-      setUsernameError('Please enter the 6-digit OTP code sent to your email.');
+      setUsernameError('Please enter the 6-digit code sent to your email.');
       return;
     }
 
@@ -2427,7 +2427,7 @@ function Settings() {
     }
 
     if (!passwordOtp) {
-      setPasswordError('Please enter the 6-digit OTP code sent to your email.');
+      setPasswordError('Please enter the 6-digit code sent to your email.');
       return;
     }
 
@@ -2485,11 +2485,11 @@ function Settings() {
         throw new Error(data.detail || 'Failed to create notification channel');
       }
 
-      setChannelSuccess(data.message || 'Notification channel added successfully');
+      setChannelSuccess(data.message || 'Alert channel added');
       setDestinationUrl('');
       fetchChannels();
     } catch (err) {
-      setChannelError(err.message || 'Error creating channel');
+      setChannelError(err.message || 'Could not add alert channel');
     } finally {
       setChannelLoading(false);
     }
@@ -2516,7 +2516,7 @@ function Settings() {
         method: 'DELETE',
       });
       if (res.ok) {
-        setChannelSuccess('Notification channel removed');
+        setChannelSuccess('Alert channel removed');
         fetchChannels();
       }
     } catch (err) {
@@ -2534,12 +2534,12 @@ function Settings() {
       });
       const data = await res.json();
       if (res.ok) {
-        setChannelSuccess(data.message || 'Test alert dispatched successfully');
+        setChannelSuccess(data.message || 'Test alert sent!');
       } else {
-        setChannelError(data.detail || 'Failed to dispatch test alert');
+        setChannelError(data.detail || 'Could not send test alert');
       }
     } catch (err) {
-      setChannelError(err.message || 'Error dispatching test alert');
+      setChannelError(err.message || 'Could not send test alert');
     } finally {
       setTestingChannelId(null);
     }
@@ -2552,9 +2552,9 @@ function Settings() {
           <div className="flex items-center gap-3">
             <Shield className="h-5 w-5 text-neutral-900 dark:text-neutral-100" />
             <div>
-              <CardTitle className="text-base font-bold">Account Security & Credentials</CardTitle>
+              <CardTitle className="text-base font-bold">Account &amp; Security</CardTitle>
               <CardDescription className="text-xs">
-                Manage your notification email, multi-factor authentication, and profile credentials.
+                Update your email, password, username, and two-step sign-in protection.
               </CardDescription>
             </div>
           </div>
@@ -2563,8 +2563,8 @@ function Settings() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 space-y-4 bg-neutral-50/50 dark:bg-neutral-900/30">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold">Primary Notification Email</span>
-                <Badge variant="outline" className="font-mono text-[10px]">OTP Target</Badge>
+                <span className="text-sm font-bold">Your Email</span>
+                <Badge variant="outline" className="font-mono text-[10px]">For Codes</Badge>
               </div>
 
               {emailSuccess && <p className="text-xs text-emerald-600 font-medium">{emailSuccess}</p>}
@@ -2576,7 +2576,7 @@ function Settings() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="devops@company.com"
+                  placeholder="you@example.com"
                 />
                 <Input
                   type="password"
@@ -2592,7 +2592,7 @@ function Settings() {
                     required
                     value={emailOtp}
                     onChange={(e) => setEmailOtp(e.target.value)}
-                    placeholder="6-digit verification code"
+                    placeholder="6-digit code"
                     inputMode="numeric"
                   />
                   <Button
@@ -2602,11 +2602,11 @@ function Settings() {
                     disabled={emailOtpLoading}
                     onClick={() => requestSensitiveChangeOtp(setEmailOtpLoading, setEmailError, setEmailSuccess)}
                   >
-                    {emailOtpLoading ? 'Sending...' : 'Send OTP'}
+                    {emailOtpLoading ? 'Sending...' : 'Send Code'}
                   </Button>
                 </div>
                 <Button type="submit" disabled={emailLoading} className="w-full">
-                  {emailLoading ? 'Saving...' : 'Update Email'}
+                  {emailLoading ? 'Saving...' : 'Save Email'}
                 </Button>
               </form>
             </div>
@@ -2614,13 +2614,13 @@ function Settings() {
             <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-5 space-y-4 bg-neutral-50/50 dark:bg-neutral-900/30 flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold">Two-Factor Authentication</span>
+                  <span className="text-sm font-bold">Two-Step Verification</span>
                   <Badge variant={is2faEnabled ? 'success' : 'outline'}>
-                    {is2faEnabled ? '2FA Enabled' : 'Disabled'}
+                    {is2faEnabled ? 'Enabled' : 'Off'}
                   </Badge>
                 </div>
                 <p className="text-xs text-neutral-500">
-                  Enforces a mandatory 6-digit email OTP challenge on every tenant sign-in.
+                  Ask for a 6-digit email code every time you sign in.
                 </p>
 
                 {twoFaSuccess && <p className="text-xs text-emerald-600 font-medium">{twoFaSuccess}</p>}
@@ -2640,7 +2640,7 @@ function Settings() {
                     required
                     value={twoFaOtp}
                     onChange={(e) => setTwoFaOtp(e.target.value)}
-                    placeholder="6-digit verification code"
+                    placeholder="6-digit code"
                     inputMode="numeric"
                   />
                   <Button
@@ -2650,7 +2650,7 @@ function Settings() {
                     disabled={twoFaOtpLoading}
                     onClick={() => requestSensitiveChangeOtp(setTwoFaOtpLoading, setTwoFaError, setTwoFaSuccess)}
                   >
-                    {twoFaOtpLoading ? 'Sending...' : 'Send OTP'}
+                    {twoFaOtpLoading ? 'Sending...' : 'Send Code'}
                   </Button>
                 </div>
               </div>
@@ -2665,15 +2665,15 @@ function Settings() {
                 {twoFaLoading
                   ? 'Updating...'
                   : is2faEnabled
-                  ? 'Disable Two-Factor Authentication'
-                  : 'Enable Two-Factor Authentication'}
+                  ? 'Turn Off Two-Step Verification'
+                  : 'Turn On Two-Step Verification'}
               </Button>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-neutral-200 dark:border-neutral-800">
             <form onSubmit={handleUpdateUsername} className="space-y-3">
-              <h3 className="text-sm font-bold">Change Tenant Username</h3>
+              <h3 className="text-sm font-bold">Change Username</h3>
               {usernameSuccess && <p className="text-xs text-emerald-600 font-medium">{usernameSuccess}</p>}
               {usernameError && <p className="text-xs text-rose-600 font-medium">{usernameError}</p>}
               <Input
@@ -2692,7 +2692,7 @@ function Settings() {
                   className="w-full text-xs"
                 >
                   <Key className="h-3.5 w-3.5 mr-1.5" />
-                  {usernameOtpLoading ? 'Requesting...' : 'Request Username OTP'}
+                  {usernameOtpLoading ? 'Sending...' : 'Send Email Code'}
                 </Button>
               ) : (
                 <div className="space-y-2">
@@ -2700,19 +2700,19 @@ function Settings() {
                     type="text"
                     maxLength="6"
                     required
-                    placeholder="6-digit OTP code"
+                    placeholder="6-digit code"
                     value={usernameOtp}
                     onChange={(e) => setUsernameOtp(e.target.value)}
                   />
                   <Button type="submit" disabled={usernameLoading} className="w-full">
-                    {usernameLoading ? 'Saving...' : 'Confirm Username Change'}
+                    {usernameLoading ? 'Saving...' : 'Save Username'}
                   </Button>
                 </div>
               )}
             </form>
 
             <form onSubmit={handleUpdatePassword} className="space-y-3">
-              <h3 className="text-sm font-bold">Update Account Password</h3>
+              <h3 className="text-sm font-bold">Change Password</h3>
               {passwordSuccess && <p className="text-xs text-emerald-600 font-medium">{passwordSuccess}</p>}
               {passwordError && <p className="text-xs text-rose-600 font-medium">{passwordError}</p>}
               <Input
@@ -2727,7 +2727,7 @@ function Settings() {
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="New password (8+ chars, special char & digit)"
+                placeholder="New password (8+ chars, number & symbol)"
               />
               <Input
                 type="password"
@@ -2745,7 +2745,7 @@ function Settings() {
                   className="w-full text-xs"
                 >
                   <Key className="h-3.5 w-3.5 mr-1.5" />
-                  {passwordOtpLoading ? 'Requesting...' : 'Request Password OTP'}
+                  {passwordOtpLoading ? 'Sending...' : 'Send Email Code'}
                 </Button>
               ) : (
                 <div className="space-y-2">
@@ -2753,12 +2753,12 @@ function Settings() {
                     type="text"
                     maxLength="6"
                     required
-                    placeholder="6-digit OTP code"
+                    placeholder="6-digit code"
                     value={passwordOtp}
                     onChange={(e) => setPasswordOtp(e.target.value)}
                   />
                   <Button type="submit" disabled={passwordLoading} className="w-full">
-                    {passwordLoading ? 'Updating...' : 'Confirm Password Update'}
+                    {passwordLoading ? 'Saving...' : 'Save New Password'}
                   </Button>
                 </div>
               )}
@@ -2772,9 +2772,9 @@ function Settings() {
           <div className="flex items-center gap-3">
             <Bell className="h-5 w-5 text-neutral-900 dark:text-neutral-100" />
             <div>
-              <CardTitle className="text-base font-bold">Alerting & Webhook Dispatcher</CardTitle>
+              <CardTitle className="text-base font-bold">Alerts</CardTitle>
               <CardDescription className="text-xs">
-                Broadcast real-time incident state transitions (UP ↔ DOWN) across external endpoints.
+                Get notified on Discord, Slack, Telegram, Email, or a custom webhook when a monitor goes down or comes back up.
               </CardDescription>
             </div>
           </div>
@@ -2798,31 +2798,31 @@ function Settings() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">
-                  Channel Protocol
+                  Where to send alerts
                 </label>
                 <select
                   value={channelType}
                   onChange={(e) => setChannelType(e.target.value)}
                   className="flex h-9 w-full rounded-md border border-neutral-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-950 dark:border-neutral-800 dark:focus-visible:ring-neutral-300"
                 >
-                  <option value="webhook">Custom Webhook (JSON)</option>
-                  <option value="discord">Discord Webhook</option>
-                  <option value="slack">Slack Webhook</option>
-                  <option value="telegram">Telegram Bot</option>
-                  <option value="email">Email Alert</option>
+                  <option value="webhook">Custom Webhook</option>
+                  <option value="discord">Discord</option>
+                  <option value="slack">Slack</option>
+                  <option value="telegram">Telegram</option>
+                  <option value="email">Email</option>
                 </select>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">
-                  Scope Target
+                  Which monitors?
                 </label>
                 <select
                   value={targetServerId}
                   onChange={(e) => setTargetServerId(e.target.value)}
                   className="flex h-9 w-full rounded-md border border-neutral-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-950 dark:border-neutral-800 dark:focus-visible:ring-neutral-300"
                 >
-                  <option value="">All Monitors (Global)</option>
+                  <option value="">All Monitors</option>
                   {monitors.map((m) => (
                     <option key={m.server_id} value={m.server_id}>
                       {m.hostname}
@@ -2833,14 +2833,14 @@ function Settings() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">
-                  Destination URL or Address
+                  Webhook URL or Email Address
                 </label>
                 <Input
                   type="text"
                   required
                   value={destinationUrl}
                   onChange={(e) => setDestinationUrl(e.target.value)}
-                  placeholder={channelType === 'email' ? 'devops@company.com' : 'https://discord.com/api/webhooks/...'}
+                  placeholder={channelType === 'email' ? 'you@example.com' : 'https://discord.com/api/webhooks/...'}
                 />
               </div>
             </div>
@@ -2848,18 +2848,18 @@ function Settings() {
             <div className="flex justify-end">
               <Button type="submit" disabled={channelLoading}>
                 <Plus className="h-4 w-4 mr-1.5" />
-                {channelLoading ? 'Adding...' : 'Register Notification Channel'}
+                {channelLoading ? 'Adding...' : 'Add Alert Channel'}
               </Button>
             </div>
           </form>
 
           <div className="space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-              Active Dispatch Endpoints ({channels.length})
+              Alert Channels ({channels.length})
             </h3>
             {channels.length === 0 ? (
               <p className="text-xs text-neutral-500 text-center py-6 border border-dashed rounded-xl">
-                No notification channels configured. Add your first webhook or email above.
+                No alert channels yet. Add a webhook or email above so you know right away when a site goes down.
               </p>
             ) : (
               <div className="divide-y divide-neutral-200 dark:divide-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden">
@@ -2933,9 +2933,9 @@ function RetentionPanel({ retentionStats }) {
         <div className="flex items-center gap-3">
           <Database className="h-5 w-5 text-neutral-900 dark:text-neutral-100" />
           <div>
-            <CardTitle className="text-base font-bold">Storage Lifecycle & Data Retention</CardTitle>
+            <CardTitle className="text-base font-bold">Data History &amp; Storage</CardTitle>
             <CardDescription className="text-xs">
-              Automated 3-tier lifecycle: 30-day raw downsampling, 15-month hourly rollups, and auto-purge.
+              How long Pulsewatch keeps your speed and uptime checks before automatically cleaning up old records.
             </CardDescription>
           </div>
         </div>
@@ -2943,10 +2943,10 @@ function RetentionPanel({ retentionStats }) {
       <CardContent>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            ['Hot Tier (Raw)', retentionStats ? retentionStats.raw_count.toLocaleString() : '...', 'Full granularity (<30d)'],
-            ['Warm Tier (Rollups)', retentionStats ? retentionStats.hourly_count.toLocaleString() : '...', 'Hourly averages (30d-15m)'],
-            ['Scheduled Cron', retentionStats ? retentionStats.next_schedule : '02:00 UTC', 'Automated maintenance'],
-            ['Hard Retention', '15 Months', 'Automated data purge'],
+            ['Recent Checks', retentionStats ? retentionStats.raw_count.toLocaleString() : '...', 'Full detail (last 30 days)'],
+            ['Hourly Averages', retentionStats ? retentionStats.hourly_count.toLocaleString() : '...', 'Kept 30 days to 15 months'],
+            ['Next Cleanup', retentionStats ? retentionStats.next_schedule : '02:00 UTC', 'Runs automatically'],
+            ['Max History', '15 Months', 'Older data auto-deleted'],
           ].map(([label, value, hint]) => (
             <div
               key={label}
@@ -2974,10 +2974,10 @@ function Layout({ children }) {
   const { isDark, toggleTheme } = useTheme();
 
   const getPageTitle = () => {
-    if (location.pathname === '/analytics') return 'Analytics & Telemetry';
-    if (location.pathname === '/incidents') return 'Incident & AI Triage History';
-    if (location.pathname === '/settings') return 'Settings & Dispatcher';
-    return 'Infrastructure Fleet';
+    if (location.pathname === '/analytics') return 'Speed & Uptime';
+    if (location.pathname === '/incidents') return 'Outage History';
+    if (location.pathname === '/settings') return 'Alerts & Settings';
+    return 'Your Monitors';
   };
 
   return (
@@ -2996,7 +2996,7 @@ function Layout({ children }) {
                 <div className="h-8 w-8 rounded-lg bg-neutral-900 text-white dark:bg-neutral-50 dark:text-neutral-950 flex items-center justify-center font-bold">
                   <Activity className="h-4 w-4 animate-pulse text-emerald-500" />
                 </div>
-                <span className="font-extrabold tracking-wider font-mono text-base">PULSEWATCH</span>
+                <span className="font-extrabold tracking-wider font-mono text-base">Pulsewatch</span>
               </div>
               <button
                 onClick={() => setIsSidebarOpen(false)}
@@ -3016,7 +3016,7 @@ function Layout({ children }) {
                 }`}
               >
                 <LayoutDashboard className="h-4 w-4" />
-                <span>Dashboard</span>
+                <span>Monitors</span>
               </Link>
 
               <Link
@@ -3028,7 +3028,7 @@ function Layout({ children }) {
                 }`}
               >
                 <BarChart3 className="h-4 w-4" />
-                <span>Analytics</span>
+                <span>Speed &amp; Uptime</span>
               </Link>
 
               <Link
@@ -3040,7 +3040,7 @@ function Layout({ children }) {
                 }`}
               >
                 <AlertTriangle className="h-4 w-4" />
-                <span>Incidents</span>
+                <span>Outages</span>
               </Link>
 
               <Link
@@ -3052,7 +3052,7 @@ function Layout({ children }) {
                 }`}
               >
                 <SettingsIcon className="h-4 w-4" />
-                <span>Settings</span>
+                <span>Alerts &amp; Settings</span>
               </Link>
             </nav>
           </div>
@@ -3061,7 +3061,7 @@ function Layout({ children }) {
             <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 bg-neutral-50 dark:bg-neutral-900/50 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] uppercase font-mono font-medium text-neutral-400">
-                  Tenant
+                  Signed In As
                 </span>
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               </div>

@@ -51,7 +51,7 @@ export function AlertPreviewTabs() {
         </div>
         <span className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-500">
           <Bell className="h-3 w-3" />
-          Monitor-scoped channel
+          Sent only for this monitor
         </span>
       </div>
 
@@ -60,14 +60,14 @@ export function AlertPreviewTabs() {
         <div className="rounded-xl border border-white/10 bg-[#1a1b1e] p-3.5 text-xs space-y-2">
           <div className="flex items-center gap-2">
             <span className="rounded bg-[#5865F2] px-1.5 py-0.5 text-[10px] font-bold text-white">
-              APP
+              BOT
             </span>
-            <span className="font-semibold text-white">Pulsewatch Alert Bot</span>
+            <span className="font-semibold text-white">Pulsewatch Alerts</span>
             <span className="font-mono text-[10px] text-zinc-500">Today at 14:42</span>
           </div>
           <div className="rounded-r-lg border-l-4 border-rose-500 bg-[#111214] p-3 space-y-2">
             <div className="font-semibold text-rose-400">
-              OUTAGE DETECTED: Checkout API (UP → DOWN)
+              SITE DOWN: Main Checkout API
             </div>
             <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-zinc-300">
               <div>
@@ -75,17 +75,17 @@ export function AlertPreviewTabs() {
                 Expected HTTP 200, got 503
               </div>
               <div>
-                <span className="block text-[10px] text-zinc-500">Scope</span>
-                #prod-payments (Pinned)
+                <span className="block text-[10px] text-zinc-500">Channel</span>
+                #prod-payments (Selected)
               </div>
             </div>
             <div className="rounded border border-white/10 bg-black/40 p-2 text-[11px] space-y-1">
               <div className="flex items-center gap-1 font-mono text-[10px] text-emerald-400 uppercase">
                 <Cpu className="h-3 w-3" />
-                AI Triage &middot; NVIDIA NIM
+                What Went Wrong &middot; NVIDIA NIM
               </div>
               <p className="text-zinc-200">
-                Upstream DB pool saturated after latency climbed 4x before returning 503. Check PgBouncer active connections.
+                Response time jumped 4x right before returning HTTP 503. Check your database connection limit first.
               </p>
             </div>
           </div>
@@ -95,23 +95,23 @@ export function AlertPreviewTabs() {
       {channel === 'slack' && (
         <div className="rounded-xl border border-white/10 bg-[#141519] p-3.5 text-xs space-y-2">
           <div className="flex items-center justify-between font-mono text-[10px] text-zinc-500">
-            <span>#ops-oncall · Slack Block Kit</span>
-            <span>HTTP 204</span>
+            <span>#ops-oncall · Slack</span>
+            <span>Delivered</span>
           </div>
           <div className="border-l-4 border-rose-500 pl-3 space-y-2">
             <div className="font-semibold text-white">
-              :rotating_light: Checkout API is DOWN (`503`)
+              Main Checkout API is DOWN (HTTP 503)
             </div>
             <div className="flex flex-wrap gap-3 font-mono text-[11px] text-zinc-400">
-              <span>*Strikes:* 3/3</span>
-              <span>*Target:* api.acme-cloud.io</span>
+              <span>Failed checks: 3 in a row</span>
+              <span>URL: api.acme-cloud.io</span>
             </div>
             <div className="rounded-md border border-white/10 bg-white/[0.03] p-2.5 text-[11px] text-zinc-300 space-y-1">
               <div className="font-semibold text-emerald-400 font-mono text-[10px]">
-                NVIDIA NIM DIAGNOSIS
+                AI SUMMARY (NVIDIA NIM)
               </div>
               <div>
-                *Root Cause:* Pool exhaustion after 3 abnormal latency spikes. *Next Step:* Inspect `pg_stat_activity`.
+                Likely Cause: Database pool ran out of room after 3 slow checks. Check active connections first.
               </div>
             </div>
           </div>
@@ -121,16 +121,16 @@ export function AlertPreviewTabs() {
       {channel === 'telegram' && (
         <div className="rounded-xl border border-white/10 bg-[#121820] p-3.5 text-xs space-y-2 font-mono">
           <div className="flex items-center justify-between text-[10px] text-sky-400">
-            <span>@PulsewatchOpsBot</span>
-            <span>MarkdownV2</span>
+            <span>@PulsewatchBot</span>
+            <span>Telegram Message</span>
           </div>
           <div className="rounded-lg bg-[#19232e] p-3 text-[11px] text-zinc-200 space-y-1.5 leading-relaxed">
             <div className="font-bold text-rose-400">
-              [DOWN] Checkout API
+              [DOWN] Main Checkout API
             </div>
             <div>Reason: Expected HTTP 200, got 503</div>
             <div className="pt-1 border-t border-white/10 text-emerald-300">
-              AI Triage (NVIDIA NIM): Pool exhaustion detected after 486ms latency ramp. Run `pg_stat_activity`.
+              What Went Wrong (NVIDIA NIM): Server slowed down to 486ms right before failing. Check your database connections.
             </div>
           </div>
         </div>

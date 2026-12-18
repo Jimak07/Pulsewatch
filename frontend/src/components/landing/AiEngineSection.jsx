@@ -21,8 +21,8 @@ import { cn } from '../../lib/utils';
 
 const TELEMETRY_PROFILES = {
   spike: {
-    label: 'Sudden Latency Spike',
-    modelInfo: 'IsolationForest(n_estimators=50, contamination=0.05)',
+    label: 'Sudden Slowdown',
+    modelInfo: 'Isolation Forest · Learned normal speed: ~118 ms',
     thresholdMs: 185,
     data: [
       { time: '14:00', ms: 112, score: 0.098, is_anomaly: false },
@@ -40,8 +40,8 @@ const TELEMETRY_PROFILES = {
     ],
   },
   drift: {
-    label: 'Memory-Leak Drift',
-    modelInfo: 'Features: [ms, hour_sin, hour_cos, rolling_delta]',
+    label: 'Gradual Slowdown',
+    modelInfo: 'Isolation Forest · Spots rising response times',
     thresholdMs: 195,
     data: [
       { time: '14:00', ms: 108, score: 0.102, is_anomaly: false },
@@ -63,31 +63,31 @@ const TELEMETRY_PROFILES = {
 const INCIDENT_EXAMPLES = {
   active: {
     id: 'inc-active',
-    status: 'Active',
-    monitor: 'Billing Webhook Worker',
+    status: 'Down',
+    monitor: 'Billing Webhook',
     target: 'https://hooks.acme-cloud.io/stripe',
-    startedAt: 'Triggered 2m ago · Strike 3/3',
+    startedAt: 'Started 2m ago · 3 failed checks',
     reason: 'Expected HTTP 200, got 503',
-    concurrent: '2 monitors down in 60s',
+    concurrent: '2 monitors down at the same time',
     latencyTrail: '119ms -> 124ms -> 480ms -> 503 x3',
     rootCause:
-      'Billing worker began returning HTTP 503 alongside a second edge service within 42 seconds, pointing to a shared upstream queue or Redis lock failure rather than an isolated host crash.',
+      'Your Billing Webhook and a second service both returned HTTP 503 within 42 seconds, which points to a shared queue or cache issue rather than a single server problem.',
     nextStep:
-      'Verify Redis cluster health and inspect ingress 503 rate-limit counters on `edge-us-east`.',
+      'Check if your Redis cache is healthy and look at traffic limits on your US-East server.',
   },
   resolved: {
     id: 'inc-resolved',
-    status: 'Resolved',
-    monitor: 'Auth Token Service',
+    status: 'Back Online',
+    monitor: 'Login Service',
     target: 'https://auth.acme-cloud.io/.well-known/jwks.json',
-    startedAt: 'Recovered after 4m 12s',
-    reason: 'ConnectTimeout: TLS handshake > 8000ms',
-    concurrent: 'Isolated single-service failure',
+    startedAt: 'Fixed after 4m 12s',
+    reason: 'Connection timed out after 8 seconds',
+    concurrent: 'Only this monitor was affected',
     latencyTrail: '92ms -> 101ms -> timeout x3 -> 95ms',
     rootCause:
-      'Auth edge timed out during TLS negotiation across 3 consecutive checks while peer services remained healthy, matching a localized ingress pod saturation event.',
+      'The login server stopped answering secure connections for 3 checks in a row while your other monitors stayed online, pointing to heavy load on that single server.',
     nextStep:
-      'Review ingress pod CPU throttling and TLS session resumption metrics during the 13:14 UTC window.',
+      'Check CPU usage on the login server around 13:14 UTC to see what caused the spike.',
   },
 };
 
@@ -133,7 +133,7 @@ function LandingChartTooltip({ active, payload }) {
         <div className="pt-1.5 mt-1.5 border-t border-white/10 space-y-0.5">
           <div className="flex items-center gap-1.5 font-semibold text-amber-400">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span>AI Anomaly Detected</span>
+            <span>Unusual Slowdown</span>
           </div>
           <div className="font-mono text-[11px] text-zinc-400">
             Score: {point.score.toFixed(4)}
@@ -141,7 +141,7 @@ function LandingChartTooltip({ active, payload }) {
         </div>
       ) : (
         <div className="pt-1 border-t border-white/10 font-mono text-[10px] text-emerald-400">
-          Normal · Score +{point.score.toFixed(4)}
+          Normal speed · Score +{point.score.toFixed(4)}
         </div>
       )}
     </div>
@@ -161,14 +161,13 @@ export function AiEngineSection() {
         <div className="max-w-3xl space-y-3">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-medium text-emerald-300">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>THE PULSEWATCH AI ENGINE</span>
+            <span>BUILT-IN AI TOOLS</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-            Two production AI layers built directly into the telemetry loop.
+            Two smart tools that catch issues early and explain them clearly.
           </h2>
           <p className="text-base text-zinc-400 leading-relaxed">
-            Legacy uptime tools only react after HTTP <code className="font-mono text-zinc-200">5xx</code> errors drop traffic.
-            Pulsewatch scores healthy latency telemetry with unsupervised ML and automates root-cause triage the instant an outage is confirmed.
+            Most monitoring apps only alert you after your site crashes with an error. Pulsewatch learns your site&apos;s normal speed so it can warn you early—and uses AI to write a clear summary when something goes down.
           </p>
         </div>
 
@@ -179,18 +178,17 @@ export function AiEngineSection() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-amber-300">
                   <TrendingUp className="h-3.5 w-3.5" />
-                  SILENT DEGRADATION · ISOLATION FOREST
+                  EARLY SLOWDOWN ALERTS · ISOLATION FOREST
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500">30-sample cold start</span>
+                <span className="font-mono text-[11px] text-zinc-500">Learns from 30 checks</span>
               </div>
 
               <div className="space-y-2">
                 <h3 className="text-xl font-semibold text-white tracking-tight">
-                  Catch latency drift while endpoints still return 200 OK
+                  Spot slowdowns even when your site is still up
                 </h3>
                 <p className="text-sm text-zinc-400 leading-relaxed">
-                  Pulsewatch fits a lightweight per-monitor <code className="font-mono text-zinc-200">scikit-learn IsolationForest</code> on{' '}
-                  <code className="font-mono text-zinc-200">[ms, hour_sin, hour_cos, rolling_delta]</code>, caching weights in memory and gating alerts behind a 3-strike anomaly debounce and 30m cooldown.
+                  Each monitor gets its own Isolation Forest model that learns what normal speed looks like by time of day. If response times spike 3 checks in a row, you get a heads-up before your users notice.
                 </p>
               </div>
 
@@ -213,7 +211,7 @@ export function AiEngineSection() {
                     </button>
                   ))}
                 </div>
-                <span className="font-mono text-[11px] text-zinc-500">Hover points to inspect score</span>
+                <span className="font-mono text-[11px] text-zinc-500">Hover dots for details</span>
               </div>
             </div>
 
@@ -223,7 +221,7 @@ export function AiEngineSection() {
                 <span className="text-zinc-400">{profile.modelInfo}</span>
                 <span className="flex items-center gap-1.5 text-amber-400">
                   <span className="h-2 w-2 rounded-full bg-amber-400" />
-                  Flagged anomaly
+                  Slowdown flagged
                 </span>
               </div>
 
@@ -272,23 +270,23 @@ export function AiEngineSection() {
             </div>
           </div>
 
-          {/* Card 2: NVIDIA NIM Incident Triage */}
+          {/* Card 2: NVIDIA NIM Incident Summary */}
           <div className="rounded-2xl border border-white/10 bg-[#0F0F12] p-6 sm:p-7 flex flex-col justify-between space-y-6 shadow-xl">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300">
                   <Cpu className="h-3.5 w-3.5" />
-                  AUTOMATED TRIAGE · NVIDIA NIM
+                  AI OUTAGE SUMMARY · NVIDIA NIM
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500">Strict 8s fail-safe</span>
+                <span className="font-mono text-[11px] text-zinc-500">Never delays alerts</span>
               </div>
 
               <div className="space-y-2">
                 <h3 className="text-xl font-semibold text-white tracking-tight">
-                  Instant root-cause diagnosis attached to every outage alert
+                  Get a clear answer in every outage alert
                 </h3>
                 <p className="text-sm text-zinc-400 leading-relaxed">
-                  Only on confirmed <code className="font-mono text-zinc-200">UP → DOWN</code> transitions, Pulsewatch packages status codes, error traces, the last 10 readings, and concurrent fleet failures—querying NVIDIA NIM for a concise diagnosis and first debugging action without ever delaying alerts.
+                  When a monitor fails 3 checks in a row, Pulsewatch sends the error message, last 10 speed checks, and any other failing monitors to NVIDIA NIM. In seconds, you get a plain-English summary of what likely broke and what to check first.
                 </p>
               </div>
 
@@ -305,7 +303,7 @@ export function AiEngineSection() {
                         : 'text-zinc-400 hover:text-zinc-200'
                     )}
                   >
-                    Active Outage
+                    Currently Down
                   </button>
                   <button
                     type="button"
@@ -317,14 +315,14 @@ export function AiEngineSection() {
                         : 'text-zinc-400 hover:text-zinc-200'
                     )}
                   >
-                    Resolved Incident
+                    Back Online
                   </button>
                 </div>
-                <span className="font-mono text-[11px] text-zinc-500">Zero hallucinated logs</span>
+                <span className="font-mono text-[11px] text-zinc-500">Based only on real check data</span>
               </div>
             </div>
 
-            {/* Incident & Alert History Preview Card */}
+            {/* Incident History Preview Card */}
             <div className="rounded-xl border border-white/10 bg-black/55 p-4 sm:p-5 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1 min-w-0">
@@ -332,12 +330,12 @@ export function AiEngineSection() {
                     <span
                       className={cn(
                         'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold',
-                        incident.status === 'Active'
+                        incident.status === 'Down'
                           ? 'border-rose-500/35 bg-rose-500/15 text-rose-300'
                           : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
                       )}
                     >
-                      {incident.status === 'Active' ? (
+                      {incident.status === 'Down' ? (
                         <Flame className="h-3 w-3" />
                       ) : (
                         <CheckCircle2 className="h-3 w-3" />
@@ -358,30 +356,30 @@ export function AiEngineSection() {
               {/* Telemetry Context Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
                 <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
-                  <span className="text-zinc-500 block">Failure Signal</span>
+                  <span className="text-zinc-500 block">Error Seen</span>
                   <span className="text-rose-300">{incident.reason}</span>
                 </div>
                 <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
-                  <span className="text-zinc-500 block">Fleet Correlation (60s)</span>
+                  <span className="text-zinc-500 block">Other Monitors</span>
                   <span className="text-zinc-200">{incident.concurrent}</span>
                 </div>
               </div>
 
-              {/* Real Pulsewatch AI Triage Callout Replica */}
+              {/* AI Summary Callout */}
               <div className="rounded-xl border border-emerald-500/20 bg-zinc-900/80 p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
                   <span className="inline-flex items-center gap-1.5 text-emerald-400">
                     <Cpu className="h-3 w-3" />
-                    AI Triage &middot; NVIDIA NIM
+                    What Went Wrong &middot; NVIDIA NIM
                   </span>
                   <span className="text-zinc-500">{incident.latencyTrail}</span>
                 </div>
                 <p className="text-xs text-zinc-100 leading-relaxed">
-                  <span className="font-semibold text-white">Root Cause: </span>
+                  <span className="font-semibold text-white">Likely Cause: </span>
                   {incident.rootCause}
                 </p>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  <span className="font-semibold text-zinc-200">Next Step: </span>
+                  <span className="font-semibold text-zinc-200">What to Check First: </span>
                   {incident.nextStep}
                 </p>
               </div>

@@ -6,24 +6,24 @@ import { Badge } from './components/ui/badge';
 import { Switch } from './components/ui/switch';
 
 const PROTOCOLS = [
-  { id: 'http', label: 'HTTP(S)', icon: Globe },
-  { id: 'head', label: 'HEAD', icon: Globe },
-  { id: 'tcp', label: 'TCP Port', icon: Server },
-  { id: 'dns', label: 'DNS Record', icon: Radio },
-  { id: 'smtp', label: 'SMTP Mail', icon: Mail },
-  { id: 'ssh', label: 'SSH Server', icon: Terminal },
-  { id: 'ping', label: 'ICMP Ping', icon: Activity },
-  { id: 'push', label: 'Heartbeat Push', icon: Zap },
+  { id: 'http', label: 'Website (HTTP/S)', icon: Globe },
+  { id: 'head', label: 'Quick Ping (HEAD)', icon: Globe },
+  { id: 'tcp', label: 'Server Port (TCP)', icon: Server },
+  { id: 'dns', label: 'Domain (DNS)', icon: Radio },
+  { id: 'smtp', label: 'Email Server', icon: Mail },
+  { id: 'ssh', label: 'SSH Access', icon: Terminal },
+  { id: 'ping', label: 'Server Ping', icon: Activity },
+  { id: 'push', label: 'Check-in (Push)', icon: Zap },
 ];
 
 const targetLabels = {
-  http: 'Target URL',
-  head: 'Target URL',
-  tcp: 'Hostname or IP Address',
+  http: 'Website Address (URL)',
+  head: 'Website Address (URL)',
+  tcp: 'Server Address or IP',
   dns: 'Domain Name',
-  smtp: 'Hostname or IP Address',
-  ssh: 'Hostname or IP Address',
-  ping: 'Hostname or IP Address',
+  smtp: 'Server Address or IP',
+  ssh: 'Server Address or IP',
+  ping: 'Server Address or IP',
 };
 
 export default function AddMonitorModal({
@@ -151,12 +151,12 @@ export default function AddMonitorModal({
         <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4 dark:border-neutral-800">
           <div>
             <h2 id="monitor-modal-title" className="text-lg font-bold tracking-tight">
-              {isEditing ? 'Edit Monitor' : 'Create New Monitor'}
+              {isEditing ? 'Edit Monitor' : 'Add a Monitor'}
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               {isEditing
-                ? 'Update monitor configuration without losing historical telemetry or uptime records.'
-                : 'Configure automated health checks, heartbeat thresholds, and alert triggers.'}
+                ? 'Update these settings without losing your past uptime or speed history.'
+                : 'Choose what you want to watch and how you want to be alerted.'}
             </p>
           </div>
           <button
@@ -172,9 +172,9 @@ export default function AddMonitorModal({
         <form onSubmit={submit} className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
           <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-              Monitoring Protocol
+              What do you want to check?
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist" aria-label="Monitor protocol">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist" aria-label="Monitor type">
               {PROTOCOLS.map((protocol) => {
                 const Icon = protocol.icon;
                 const isSelected = type === protocol.id;
@@ -202,24 +202,24 @@ export default function AddMonitorModal({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                Friendly Monitor Name
+                Monitor Name
               </label>
               <Input
                 value={hostname}
                 onChange={(e) => setHostname(e.target.value)}
                 required
-                placeholder="e.g. Production API Gateway"
+                placeholder="e.g. Main Website"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                Role or Environment <span className="text-neutral-400">(Optional)</span>
+                Group or Label <span className="text-neutral-400">(Optional)</span>
               </label>
               <Input
                 value={serverRole}
                 onChange={(e) => setServerRole(e.target.value)}
-                placeholder="e.g. Primary Edge Router"
+                placeholder="e.g. Storefront, Production"
               />
             </div>
 
@@ -246,7 +246,7 @@ export default function AddMonitorModal({
             {needsPort && (
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                  TCP Port
+                  Port Number
                 </label>
                 <Input
                   type="number"
@@ -262,7 +262,7 @@ export default function AddMonitorModal({
             {needsExpected && (
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                  Expected Status Code
+                  Expected HTTP Code
                 </label>
                 <Input
                   type="number"
@@ -277,7 +277,7 @@ export default function AddMonitorModal({
             {type === 'dns' && (
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                  DNS Record Type
+                  Record Type
                 </label>
                 <select
                   value={recordType}
@@ -287,7 +287,7 @@ export default function AddMonitorModal({
                   <option value="A">A (IPv4 Address)</option>
                   <option value="AAAA">AAAA (IPv6 Address)</option>
                   <option value="CNAME">CNAME (Alias)</option>
-                  <option value="MX">MX (Mail Exchange)</option>
+                  <option value="MX">MX (Mail Server)</option>
                 </select>
               </div>
             )}
@@ -295,7 +295,7 @@ export default function AddMonitorModal({
             {type === 'push' && (
               <div className="sm:col-span-2 space-y-2">
                 <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                  Expected Heartbeat Interval (Seconds)
+                  Expected Check-in Interval (Seconds)
                 </label>
                 <Input
                   type="number"
@@ -306,7 +306,7 @@ export default function AddMonitorModal({
                 />
                 {!isEditing && (
                   <p className="text-xs text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-900 p-3 rounded-lg border border-neutral-200 dark:border-neutral-800">
-                    A unique Push Token and Webhook endpoint will be provisioned immediately upon creation. Your application or cron job can POST to it periodically.
+                    We&apos;ll create a unique check-in link right after you save. Have your app or scheduled task send a request to it on schedule.
                   </p>
                 )}
               </div>
@@ -316,16 +316,16 @@ export default function AddMonitorModal({
           <div className="flex items-center justify-between rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-900/40 px-4 py-3">
             <div>
               <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-                AI Anomaly Alerts
+                Early Slowdown Alerts
               </div>
               <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                Dispatch warnings after 3 consecutive Isolation Forest latency anomalies.
+                Warn you if this monitor runs unusually slow 3 times in a row, before it goes down.
               </div>
             </div>
             <Switch
               checked={anomalyAlertsEnabled}
               onCheckedChange={setAnomalyAlertsEnabled}
-              aria-label="Toggle AI anomaly alerts"
+              aria-label="Toggle slowdown alerts"
             />
           </div>
 
@@ -333,10 +333,10 @@ export default function AddMonitorModal({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                  Notification Routes
+                  Alert Channels
                 </label>
                 <span className="text-[11px] text-neutral-400">
-                  Global channels always receive alerts
+                  Channels set to All Monitors always alert
                 </span>
               </div>
               <div className="divide-y divide-neutral-200 dark:divide-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden">
@@ -354,7 +354,7 @@ export default function AddMonitorModal({
                       </span>
                     </div>
                     <Badge variant="secondary" className="text-[10px] shrink-0">
-                      Global · Active
+                      All Monitors
                     </Badge>
                   </div>
                 ))}
@@ -380,7 +380,7 @@ export default function AddMonitorModal({
                         </span>
                       </div>
                       <Badge variant={isAssigned ? 'default' : 'outline'} className="text-[10px] shrink-0">
-                        {isAssigned ? 'Pinned' : 'Other Monitor'}
+                        {isAssigned ? 'Selected' : 'Not Selected'}
                       </Badge>
                     </label>
                   );
@@ -403,11 +403,11 @@ export default function AddMonitorModal({
             <Button type="submit" disabled={saving}>
               {saving
                 ? isEditing
-                  ? 'Saving Changes...'
-                  : 'Creating Monitor...'
+                  ? 'Saving...'
+                  : 'Adding...'
                 : isEditing
                 ? 'Save Changes'
-                : 'Create Monitor'}
+                : 'Add Monitor'}
             </Button>
           </div>
         </form>

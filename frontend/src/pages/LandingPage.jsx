@@ -38,15 +38,15 @@ import { AlertPreviewTabs } from '../components/landing/AlertPreviewTabs';
 
 const NAV_LINKS = [
   { label: 'Features', href: '#features' },
-  { label: 'AI Engine', href: '#ai-engine' },
-  { label: 'Alerting', href: '#alerting' },
+  { label: 'AI Tools', href: '#ai-engine' },
+  { label: 'Alerts', href: '#alerting' },
   { label: 'Roadmap', href: '#roadmap' },
   { label: 'Pricing', href: '#pricing' },
 ];
 
 const INTEGRATIONS = [
-  { label: 'HTTP / HTTPS', icon: Globe },
-  { label: 'TLS / SSL', icon: Lock },
+  { label: 'Websites (HTTP/S)', icon: Globe },
+  { label: 'SSL Certificates', icon: Lock },
   { label: 'Discord', icon: MessageSquare },
   { label: 'Slack', icon: Hash },
   { label: 'Telegram', icon: Send },
@@ -58,24 +58,24 @@ const INTEGRATIONS = [
 const PIPELINE_STEPS = [
   {
     step: '01',
-    title: 'Connect Endpoints',
+    title: 'Add Your Sites',
     description:
-      'Add your HTTP/HTTPS services, TCP ports, or heartbeat URLs and bind per-monitor notification channels in seconds.',
-    meta: 'POST /servers · Scoped routing',
+      'Enter any website URL, server port, or scheduled task link and pick where you want alerts sent.',
+    meta: 'Takes 30 seconds',
   },
   {
     step: '02',
-    title: 'Detect & Debounce',
+    title: 'Watch & Double-Check',
     description:
-      'Async workers measure latency and TLS expiry, running Isolation Forest anomaly scoring on 2xx pings and 3-strike validation on failures.',
-    meta: '30-sample baseline · State lock',
+      'Pulsewatch tracks response time and SSL expiry, spots unusual slowdowns early, and double-checks failures 3 times before paging you.',
+    meta: '3 checks before alerting',
   },
   {
     step: '03',
-    title: 'Diagnose & Resolve',
+    title: 'Explain & Alert',
     description:
-      'Confirmed outages trigger NVIDIA NIM root-cause triage and dispatch actionable alerts straight to Discord, Slack, Telegram, or Email.',
-    meta: 'JSON triage · 8s fail-safe',
+      'When a site goes down, NVIDIA NIM writes a quick plain-English summary and sends it straight to Discord, Slack, Telegram, or Email.',
+    meta: 'Instant alerts · Clear next step',
   },
 ];
 
@@ -84,93 +84,93 @@ const ROADMAP_PHASES = [
     badge: 'Live Today',
     badgeClass: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300',
     dotClass: 'bg-emerald-400',
-    title: 'Production ML & LLM Triage',
+    title: 'AI Slowdown Alerts & Outage Summaries',
     description:
-      'Per-monitor Isolation Forest anomaly detection on rolling telemetry paired with NVIDIA NIM automated root-cause summaries on confirmed outages.',
+      'Every monitor learns its normal speed with Isolation Forest AI and gets an automatic NVIDIA NIM summary whenever it goes down.',
     bullets: [
-      'Cached scikit-learn IsolationForest per monitor',
-      '3-strike anomaly & failure debouncing',
-      'NVIDIA NIM triage attached to all alert channels',
+      'Early slowdown warnings before crashes',
+      '3 checks before alerting to stop false alarms',
+      'AI summaries sent to Discord, Slack, Telegram & Email',
     ],
   },
   {
-    badge: 'In Progress',
+    badge: 'Coming Soon',
     badgeClass: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
     dotClass: 'bg-amber-400',
-    title: 'Cross-Monitor Incident Clustering',
+    title: 'Smart Outage Grouping',
     description:
-      'Density-based clustering (DBSCAN / HDBSCAN) to correlate simultaneous regional slowdowns and group cascading failures into one root incident.',
+      'Automatically group related outages together (using DBSCAN clustering) so one shared provider issue sends one clear alert instead of ten.',
     bullets: [
-      'Temporal failure correlation across fleets',
-      'Deduplicated blast-radius incident timelines',
-      'Multi-region probe consensus scoring',
+      'Detects when multiple monitors drop together',
+      'One clean incident report instead of alert floods',
+      'Multi-region confirmation checks',
     ],
   },
   {
-    badge: 'Scale Phase',
+    badge: 'Scaling Up',
     badgeClass: 'border-cyan-500/35 bg-cyan-500/10 text-cyan-300',
     dotClass: 'bg-cyan-400',
-    title: 'GPU-Accelerated Telemetry',
+    title: 'GPU-Powered Speed & Forecasting',
     description:
-      'High-throughput GPU analytics powered by NVIDIA RAPIDS (cuML) for fleet-wide pattern mining and predictive 24-hour outage stability scoring.',
+      'Use NVIDIA RAPIDS (cuML) on GPUs to analyze millions of speed checks in seconds and score 24-hour outage risk before trouble starts.',
     bullets: [
-      'NVIDIA RAPIDS cuML batch anomaly training',
-      '24-hour predictive instability risk index',
-      'Sub-second multi-tenant telemetry aggregation',
+      'GPU-accelerated trend analysis with NVIDIA RAPIDS',
+      '24-hour stability & risk predictions',
+      'Instant charts across massive monitor fleets',
     ],
   },
 ];
 
 const PRICING_TIERS = [
   {
-    name: 'Starter',
-    tagline: 'For side projects, indie APIs, and early prototypes.',
+    name: 'Free',
+    tagline: 'Great for personal sites, side projects, and early apps.',
     monthlyPrice: '$0',
     annualPrice: '$0',
     periodLabel: 'forever',
-    ctaLabel: 'Start Monitoring Free',
+    ctaLabel: 'Start Free',
     ctaTo: '/login',
     featured: false,
     features: [
-      'Up to 10 HTTP/HTTPS & TLS monitors',
-      '60-second global check interval',
-      'Isolation Forest anomaly detection',
-      'NVIDIA NIM incident triage',
+      'Up to 10 website, server & SSL monitors',
+      '60-second checks around the clock',
+      'Early slowdown alerts (Isolation Forest)',
+      'AI outage summaries (NVIDIA NIM)',
       'Discord, Slack, Telegram & Webhook alerts',
     ],
   },
   {
     name: 'Pro',
-    tagline: 'For growing engineering teams running production workloads.',
+    tagline: 'Built for growing teams running customer-facing apps.',
     monthlyPrice: '$29',
     annualPrice: '$23',
     periodLabel: '/ month',
-    ctaLabel: 'Launch Pro Workspace',
+    ctaLabel: 'Open Workspace',
     ctaTo: '/dashboard',
     featured: true,
     features: [
-      'Up to 100 monitors with custom headers',
-      '30-second high-frequency check interval',
-      'Priority Isolation Forest model refresh',
-      'NVIDIA NIM triage with cascade context',
-      'Per-monitor scoped routing + Email & 2FA',
+      'Up to 100 monitors',
+      'Faster 30-second checks',
+      'Priority AI model updates',
+      'AI outage summaries with fleet context',
+      'Per-monitor alert channels + Email & 2FA',
     ],
   },
   {
     name: 'Enterprise',
-    tagline: 'For multi-service fleets needing custom SLA & scale.',
+    tagline: 'For larger teams needing custom limits and dedicated support.',
     monthlyPrice: 'Custom',
     annualPrice: 'Custom',
-    periodLabel: 'volume billing',
-    ctaLabel: 'Contact Engineering',
+    periodLabel: 'custom plan',
+    ctaLabel: 'Talk to Us',
     ctaTo: null,
     featured: false,
     features: [
-      'Unlimited monitors & 10-second intervals',
-      'Dedicated NVIDIA NIM endpoint & model tuning',
-      'Long-term telemetry retention & audit export',
-      'Cross-region clusters & custom webhook signing',
-      'Priority onboarding & architecture support',
+      'Unlimited monitors & 10-second checks',
+      'Dedicated NVIDIA NIM capacity',
+      'Long-term speed & uptime history exports',
+      'Multi-region checks & custom webhooks',
+      'Hands-on setup & priority support',
     ],
   },
 ];
@@ -178,33 +178,33 @@ const PRICING_TIERS = [
 const FAQ_ITEMS = [
   {
     value: 'faq-1',
-    question: 'How does Isolation Forest anomaly detection work without false alarms?',
+    question: 'How do early slowdown alerts work without spamming me?',
     answer:
-      'Pulsewatch requires a cold-start baseline of at least 30 successful 200 OK checks before scoring a monitor. It fits a per-monitor Isolation Forest on response latency, cyclic time-of-day features (hour_sin, hour_cos), and rolling mean deltas—and only dispatches a warning after 3 consecutive anomalous checks, gated by a 30-minute cooldown lock.',
+      'Pulsewatch watches at least 30 normal checks first to learn how fast your site usually responds at different times of day. Using Isolation Forest AI, it only warns you if your site slows down noticeably 3 times in a row—and pauses repeat warnings for 30 minutes.',
   },
   {
     value: 'faq-2',
-    question: 'How does Pulsewatch use NVIDIA NIM during an outage?',
+    question: 'What does NVIDIA NIM actually do when my site goes down?',
     answer:
-      'When a monitor transitions from UP to DOWN after passing the 3-strike debounce, the backend packages the HTTP status code, exact exception message, last 10 telemetry readings, and any peer monitors that went down within the last 60 seconds. It queries NVIDIA NIM for a strict JSON response containing a concise root-cause summary and one concrete next debugging step.',
+      'Once 3 failed checks confirm your site is down, Pulsewatch hands NVIDIA NIM the error message, the last 10 speed readings, and any other monitors that went down at the same time. NVIDIA NIM turns that into a short, plain-English summary explaining what likely broke and what to check first.',
   },
   {
     value: 'faq-3',
-    question: 'What happens if the AI service times out—will my outage alert be delayed?',
+    question: 'What if the AI service is slow or unreachable—will my alert be delayed?',
     answer:
-      'Never. The NVIDIA NIM triage call is wrapped in an aggressive timeout (default 8 seconds) and graceful exception handling. If NVIDIA_API_KEY is unset, rate-limited, or times out, Pulsewatch falls back cleanly (ai_summary = null) and immediately dispatches your core outage alert across all configured channels.',
+      'No. Pulsewatch waits at most 8 seconds for the AI summary. If the AI service times out or is unavailable, we still send your regular outage alert right away so you never miss a real emergency.',
   },
   {
     value: 'faq-4',
-    question: 'How does 3-strike debouncing prevent alert spam?',
+    question: 'How does Pulsewatch stop false alarms from tiny network hiccups?',
     answer:
-      'Transient internet routing blips happen. Pulsewatch requires 3 consecutive failed checks before transitioning a monitor from UP to DOWN, protected by an atomic state-transition lock so concurrent workers can never fire duplicate outage alerts.',
+      'Brief internet blips happen all the time. Pulsewatch waits for 3 failed checks in a row before marking a monitor as Down and sending alerts, so a single dropped check will never wake you up.',
   },
   {
     value: 'faq-5',
-    question: 'Which notification channels are supported?',
+    question: 'Where can Pulsewatch send alerts?',
     answer:
-      'Pulsewatch supports Discord embeds, Slack webhooks, Telegram bots, SMTP Email, and signed generic JSON Webhooks. Every channel can be configured globally for your entire fleet or scoped strictly to a single production monitor.',
+      'You can send alerts to Discord, Slack, Telegram, Email, or any custom webhook URL. Each alert channel can watch All Monitors or just one specific website or server.',
   },
 ];
 
@@ -239,17 +239,17 @@ export default function LandingPage({ isAuthenticated = false }) {
             </div>
             <div className="flex items-center gap-2">
               <span className="font-mono font-bold tracking-wider text-sm sm:text-base text-white">
-                PULSEWATCH
+                Pulsewatch
               </span>
               <span
-                title="Telemetry Engine Online"
+                title="Monitoring Online"
                 className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"
               />
             </div>
           </a>
 
           <nav
-            aria-label="Primary navigation"
+            aria-label="Main navigation"
             className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-400"
           >
             {NAV_LINKS.map((link) => (
@@ -276,14 +276,14 @@ export default function LandingPage({ isAuthenticated = false }) {
               to="/dashboard"
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-white px-4 text-sm font-semibold text-black shadow-sm transition-all hover:bg-zinc-200"
             >
-              <span>{isAuthenticated ? 'Open Dashboard' : 'Launch App'}</span>
+              <span>{isAuthenticated ? 'Open Monitors' : 'Start Free'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </AppLink>
           </div>
 
           <button
             type="button"
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]"
@@ -322,7 +322,7 @@ export default function LandingPage({ isAuthenticated = false }) {
                 onClick={() => setMobileMenuOpen(false)}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-white text-sm font-semibold text-black hover:bg-zinc-200"
               >
-                <span>{isAuthenticated ? 'Open Dashboard' : 'Start Monitoring'}</span>
+                <span>{isAuthenticated ? 'Open Monitors' : 'Start Free'}</span>
                 <ArrowRight className="h-4 w-4" />
               </AppLink>
             </div>
@@ -337,15 +337,15 @@ export default function LandingPage({ isAuthenticated = false }) {
             <div className="max-w-4xl mx-auto space-y-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#0F0F12]/90 px-3.5 py-1.5 text-xs font-medium text-zinc-200 shadow-sm">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>AI-Native Observability &middot; Powered by Isolation Forest &amp; NVIDIA NIM</span>
+                <span>Smart Website &amp; Server Monitoring &middot; Powered by Isolation Forest &amp; NVIDIA NIM</span>
               </div>
 
               <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.08]">
-                Catch silent slowdowns before they become outages.
+                Catch silent slowdowns before your site goes down.
               </h1>
 
               <p className="max-w-2xl mx-auto text-base sm:text-lg text-zinc-400 leading-relaxed">
-                Pulsewatch monitors your servers and APIs in real time, flags hidden latency anomalies with machine learning, and delivers instant NVIDIA NIM root-cause diagnoses straight to Discord, Slack, and Telegram.
+                Pulsewatch checks your websites and servers 24/7, spots unusual slowdowns early with AI, and sends plain-English answers straight to Discord, Slack, Telegram, or Email.
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
@@ -360,7 +360,7 @@ export default function LandingPage({ isAuthenticated = false }) {
                   href="#ai-engine"
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#0F0F12] px-6 text-sm font-medium text-zinc-200 transition-colors hover:border-white/30 hover:bg-zinc-900 hover:text-white"
                 >
-                  <span>See AI Engine in Action</span>
+                  <span>See How the AI Works</span>
                 </a>
               </div>
             </div>
@@ -374,7 +374,7 @@ export default function LandingPage({ isAuthenticated = false }) {
         <section className="border-y border-white/10 bg-[#09090B]/80 py-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <p className="text-center font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
-              Built for modern stacks &amp; instant alerting
+              Works with the tools your team already uses
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               {INTEGRATIONS.map((item) => {
@@ -398,57 +398,57 @@ export default function LandingPage({ isAuthenticated = false }) {
           </div>
         </section>
 
-        {/* 4. Flagship Section: The Pulsewatch AI Engine */}
+        {/* 4. Flagship Section: Built-In AI Tools */}
         <AiEngineSection />
 
-        {/* 5. Bento Grid: Core Observability Features */}
+        {/* 5. Bento Grid: Core Features */}
         <section id="features" className="py-20 sm:py-28 border-t border-white/10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
             <div className="max-w-2xl space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 font-mono text-[11px] font-medium text-zinc-300">
                 <Layers className="h-3.5 w-3.5 text-zinc-400" />
-                <span>CORE OBSERVABILITY PLATFORM</span>
+                <span>EVERYTHING YOU NEED</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                Production parity with zero alert fatigue.
+                Reliable monitoring with zero noisy alerts.
               </h2>
               <p className="text-base text-zinc-400 leading-relaxed">
-                Every primitive needed for reliable uptime monitoring, certificate hygiene, and precision alert routing—engineered for minimalist speed.
+                Keep an eye on uptime, response times, and SSL certificates from one clean dashboard—with alerts only when something truly breaks.
               </p>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-6 gap-5">
-              {/* Card 1: Zero-Spam 3-Strike Debouncing */}
+              {/* Card 1: Checks Before Alerting */}
               <div className="lg:col-span-2 rounded-2xl border border-white/10 bg-[#0F0F12] p-6 flex flex-col justify-between space-y-6 hover:border-white/20 transition-colors">
                 <div className="space-y-3">
                   <div className="h-9 w-9 rounded-lg border border-white/10 bg-white/[0.04] flex items-center justify-center">
                     <ShieldCheck className="h-4 w-4 text-emerald-400" />
                   </div>
                   <h3 className="text-lg font-semibold text-white">
-                    Zero-Spam 3-Strike Debouncing
+                    3 Checks Before Alerting
                   </h3>
                   <p className="text-sm text-zinc-400 leading-relaxed">
-                    State-transition locks ensure transient single-ping network blips never wake you up at 3 AM.
+                    Brief network hiccups never wake you up at 3 AM. Pulsewatch waits for 3 failed checks in a row before sending an alert.
                   </p>
                 </div>
 
                 <div className="space-y-2 rounded-xl border border-white/10 bg-black/50 p-3.5 font-mono text-[11px]">
                   <div className="flex items-center justify-between text-zinc-400">
-                    <span>Strike 1 · Packet drop</span>
-                    <span className="text-amber-400">Hold</span>
+                    <span>Check 1 · Missed reply</span>
+                    <span className="text-amber-400">Wait</span>
                   </div>
                   <div className="flex items-center justify-between text-zinc-400">
-                    <span>Strike 2 · Verify retry</span>
-                    <span className="text-amber-400">Hold</span>
+                    <span>Check 2 · Still unreachable</span>
+                    <span className="text-amber-400">Wait</span>
                   </div>
                   <div className="flex items-center justify-between border-t border-white/10 pt-2 text-zinc-100 font-semibold">
-                    <span>Strike 3 · Lock acquired</span>
-                    <span className="text-rose-400">Dispatch UP→DOWN</span>
+                    <span>Check 3 · Confirmed down</span>
+                    <span className="text-rose-400">Send Alert</span>
                   </div>
                 </div>
               </div>
 
-              {/* Card 2: Per-Monitor Multi-Channel Routing */}
+              {/* Card 2: Alert Channels */}
               <div
                 id="alerting"
                 className="lg:col-span-4 rounded-2xl border border-white/10 bg-[#0F0F12] p-6 flex flex-col justify-between space-y-5 hover:border-white/20 transition-colors"
@@ -460,10 +460,10 @@ export default function LandingPage({ isAuthenticated = false }) {
                     </div>
                     <div>
                       <h3 className="text-lg font-semibold text-white">
-                        Per-Monitor Multi-Channel Routing
+                        Send Alerts Where Your Team Works
                       </h3>
                       <p className="text-sm text-zinc-400">
-                        Route production APIs to Slack or Discord and staging services to Telegram or Email—with NVIDIA NIM triage embedded.
+                        Send live site alerts to Slack or Discord and test site alerts to Telegram or Email—with an AI summary included.
                       </p>
                     </div>
                   </div>
@@ -472,43 +472,43 @@ export default function LandingPage({ isAuthenticated = false }) {
                 <AlertPreviewTabs />
               </div>
 
-              {/* Card 3: TLS/SSL Certificate Monitoring */}
+              {/* Card 3: SSL Certificate Monitoring */}
               <div className="lg:col-span-3 rounded-2xl border border-white/10 bg-[#0F0F12] p-6 flex flex-col justify-between space-y-5 hover:border-white/20 transition-colors">
                 <div className="space-y-2.5">
                   <div className="h-9 w-9 rounded-lg border border-white/10 bg-white/[0.04] flex items-center justify-center">
                     <Lock className="h-4 w-4 text-emerald-400" />
                   </div>
                   <h3 className="text-lg font-semibold text-white">
-                    TLS / SSL Certificate Monitoring
+                    SSL Certificate Expiry Checks
                   </h3>
                   <p className="text-sm text-zinc-400 leading-relaxed">
-                    Automatic handshake expiry countdowns catch expiring certificates weeks before browsers block production users.
+                    See how many days are left on every SSL certificate and catch expiring certificates before visitors see browser warnings.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-xs">
                   <div className="flex items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] px-3.5 py-2.5">
                     <span className="text-zinc-300 truncate">api.acme.io</span>
-                    <span className="font-semibold text-emerald-400 shrink-0">75d valid</span>
+                    <span className="font-semibold text-emerald-400 shrink-0">75d left</span>
                   </div>
                   <div className="flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-3.5 py-2.5">
                     <span className="text-zinc-300 truncate">edge-eu.acme.io</span>
-                    <span className="font-semibold text-amber-400 shrink-0">20d warn</span>
+                    <span className="font-semibold text-amber-400 shrink-0">20d warning</span>
                   </div>
                 </div>
               </div>
 
-              {/* Card 4: High-Contrast Telemetry & Incident Logbook */}
+              {/* Card 4: Speed & Uptime History */}
               <div className="lg:col-span-3 rounded-2xl border border-white/10 bg-[#0F0F12] p-6 flex flex-col justify-between space-y-5 hover:border-white/20 transition-colors">
                 <div className="space-y-2.5">
                   <div className="h-9 w-9 rounded-lg border border-white/10 bg-white/[0.04] flex items-center justify-center">
                     <Terminal className="h-4 w-4 text-zinc-200" />
                   </div>
                   <h3 className="text-lg font-semibold text-white">
-                    High-Contrast Telemetry &amp; Incident Logbook
+                    Speed &amp; Uptime History
                   </h3>
                   <p className="text-sm text-zinc-400 leading-relaxed">
-                    Historical heartbeat strips, zoomable latency timelines, and permanent Active vs. Resolved incident audit logs.
+                    Browse check-by-check uptime bars, response time graphs, and a full log of every past outage and when it recovered.
                   </p>
                 </div>
 
@@ -529,59 +529,59 @@ export default function LandingPage({ isAuthenticated = false }) {
                     ))}
                   </div>
                   <div className="flex items-center justify-between font-mono text-[11px] text-zinc-400">
-                    <span>99.94% 30d availability</span>
-                    <span className="text-emerald-400">Resolved in 4m</span>
+                    <span>99.94% 30-day uptime</span>
+                    <span className="text-emerald-400">Fixed in 4m</span>
                   </div>
                 </div>
               </div>
 
-              {/* Card 5: Live DNS & Endpoint Validation */}
+              {/* Card 5: Address Safety Checks */}
               <div className="lg:col-span-2 rounded-2xl border border-white/10 bg-[#0F0F12] p-6 flex flex-col justify-between space-y-5 hover:border-white/20 transition-colors">
                 <div className="space-y-2.5">
                   <div className="h-9 w-9 rounded-lg border border-white/10 bg-white/[0.04] flex items-center justify-center">
                     <Globe className="h-4 w-4 text-zinc-200" />
                   </div>
                   <h3 className="text-lg font-semibold text-white">
-                    Live DNS &amp; Endpoint Validation
+                    Built-In Address Checks
                   </h3>
                   <p className="text-sm text-zinc-400 leading-relaxed">
-                    Validates public DNS resolution and pins target IPs against SSRF before bad targets pollute your fleet.
+                    Catches typos and unsafe internal addresses automatically before a monitor is saved.
                   </p>
                 </div>
                 <div className="rounded-lg border border-white/10 bg-black/50 px-3 py-2 font-mono text-[11px] text-zinc-400">
-                  <span className="text-emerald-400">PASS</span> Public IPv4 pinned · Private CIDR blocked
+                  <span className="text-emerald-400">PASS</span> Public address verified
                 </div>
               </div>
 
-              {/* Card 6: Lightweight & Built for Speed */}
+              {/* Card 6: Fast & Lightweight */}
               <div className="lg:col-span-4 rounded-2xl border border-white/10 bg-[#0F0F12] p-6 flex flex-col justify-between space-y-5 hover:border-white/20 transition-colors">
                 <div className="space-y-2.5">
                   <div className="h-9 w-9 rounded-lg border border-white/10 bg-white/[0.04] flex items-center justify-center">
                     <Zap className="h-4 w-4 text-emerald-400" />
                   </div>
                   <h3 className="text-lg font-semibold text-white">
-                    Lightweight &amp; Built for Speed
+                    Fast &amp; Built to Scale
                   </h3>
                   <p className="text-sm text-zinc-400 leading-relaxed">
-                    Powered by asynchronous FastAPI <code className="font-mono text-zinc-200">httpx</code> workers, non-blocking ML threads, WebSocket live updates, and indexed PostgreSQL telemetry storage.
+                    Runs on a fast Python backend, live dashboard updates, and PostgreSQL storage so checks stay snappy even as you add more monitors.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-[11px]">
                   <div className="rounded-lg border border-white/10 bg-black/50 px-3 py-2">
-                    <span className="block text-zinc-500">Runtime</span>
+                    <span className="block text-zinc-500">Backend</span>
                     <span className="text-zinc-200">FastAPI Async</span>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-black/50 px-3 py-2">
-                    <span className="block text-zinc-500">ML Inference</span>
-                    <span className="text-zinc-200">asyncio.to_thread</span>
+                    <span className="block text-zinc-500">AI Scoring</span>
+                    <span className="text-zinc-200">Non-blocking</span>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-black/50 px-3 py-2">
-                    <span className="block text-zinc-500">Storage</span>
+                    <span className="block text-zinc-500">Database</span>
                     <span className="text-zinc-200">PostgreSQL</span>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-black/50 px-3 py-2">
-                    <span className="block text-zinc-500">Live UI</span>
+                    <span className="block text-zinc-500">Live Refresh</span>
                     <span className="text-zinc-200">WebSockets</span>
                   </div>
                 </div>
@@ -596,10 +596,10 @@ export default function LandingPage({ isAuthenticated = false }) {
             <div className="max-w-2xl space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 font-mono text-[11px] font-medium text-zinc-300">
                 <Workflow className="h-3.5 w-3.5 text-zinc-400" />
-                <span>3-STEP TELEMETRY PIPELINE</span>
+                <span>HOW IT WORKS</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                From raw probe to root-cause alert in seconds.
+                Up and running in three simple steps.
               </h2>
             </div>
 
@@ -634,13 +634,13 @@ export default function LandingPage({ isAuthenticated = false }) {
             <div className="max-w-3xl space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] font-medium text-cyan-300">
                 <Database className="h-3.5 w-3.5" />
-                <span>AI &amp; GPU ENGINEERING ROADMAP</span>
+                <span>PRODUCT ROADMAP</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                Built on production ML today. Architected for GPU scale.
+                What&apos;s live today—and what we&apos;re building next.
               </h2>
               <p className="text-base text-zinc-400 leading-relaxed">
-                A transparent engineering roadmap separating shipped capabilities from our next wave of distributed clustering and NVIDIA RAPIDS acceleration.
+                A clear look at the AI tools live in Pulsewatch right now and our roadmap for faster GPU-powered monitoring.
               </p>
             </div>
 
@@ -687,13 +687,13 @@ export default function LandingPage({ isAuthenticated = false }) {
               <div className="max-w-2xl space-y-3">
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 font-mono text-[11px] font-medium text-zinc-300">
                   <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>TRANSPARENT PRICING</span>
+                  <span>SIMPLE PRICING</span>
                 </div>
                 <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                  Predictable plans with AI triage included.
+                  Simple plans with AI features included.
                 </h2>
                 <p className="text-base text-zinc-400">
-                  Start free on production infrastructure. Upgrade only when your fleet or check frequency scales.
+                  Start for free. Only upgrade when you need more monitors or faster checks.
                 </p>
               </div>
 
@@ -717,7 +717,7 @@ export default function LandingPage({ isAuthenticated = false }) {
                     annualBilling ? 'bg-white text-black font-semibold' : 'text-zinc-400 hover:text-white'
                   )}
                 >
-                  <span>Annual</span>
+                  <span>Yearly</span>
                   <span
                     className={cn(
                       'rounded px-1.5 py-0.5 font-mono text-[10px]',
@@ -726,7 +726,7 @@ export default function LandingPage({ isAuthenticated = false }) {
                         : 'bg-emerald-500/15 text-emerald-400'
                     )}
                   >
-                    -20%
+                    Save 20%
                   </span>
                 </button>
               </div>
@@ -789,7 +789,7 @@ export default function LandingPage({ isAuthenticated = false }) {
                       </AppLink>
                     ) : (
                       <a
-                        href={`mailto:${CONTACT_EMAIL}?subject=Pulsewatch%20Enterprise%20Inquiry`}
+                        href={`mailto:${CONTACT_EMAIL}?subject=Pulsewatch%20Enterprise%20Plan`}
                         className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] text-sm font-semibold text-white transition-all hover:bg-white/[0.09]"
                       >
                         <span>{tier.ctaLabel}</span>
@@ -808,10 +808,10 @@ export default function LandingPage({ isAuthenticated = false }) {
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="space-y-3 text-center">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 font-mono text-[11px] font-medium text-zinc-300">
-                <span>TECHNICAL FAQ</span>
+                <span>QUESTIONS &amp; ANSWERS</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                How Pulsewatch works under the hood
+                Common questions about Pulsewatch
               </h2>
             </div>
 
@@ -840,14 +840,14 @@ export default function LandingPage({ isAuthenticated = false }) {
                 Stop finding out your site is down from your users.
               </h2>
               <p className="relative text-sm sm:text-base text-zinc-400 max-w-xl mx-auto">
-                Deploy endpoint checks, ML anomaly scoring, and NVIDIA NIM outage triage in under two minutes.
+                Add your first monitor in under two minutes and get clear AI alerts whenever something slows down or breaks.
               </p>
               <div className="relative flex flex-wrap items-center justify-center gap-3 pt-2">
                 <AppLink
                   to="/dashboard"
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-7 text-sm font-semibold text-black shadow-lg transition-all hover:bg-zinc-200"
                 >
-                  <span>Launch Pulsewatch</span>
+                  <span>Open Pulsewatch</span>
                   <ArrowRight className="h-4 w-4" />
                 </AppLink>
               </div>
@@ -865,15 +865,15 @@ export default function LandingPage({ isAuthenticated = false }) {
                 <Activity className="h-3.5 w-3.5 text-emerald-400" />
               </div>
               <span className="font-mono font-bold tracking-wider text-sm text-white">
-                PULSEWATCH
+                Pulsewatch
               </span>
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              AI-native infrastructure observability combining per-monitor Isolation Forest anomaly detection with NVIDIA NIM automated incident triage.
+              Simple website and server monitoring with early AI slowdown detection and plain-English outage summaries.
             </p>
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/[0.06] px-3 py-1 font-mono text-[11px] text-emerald-300">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>All Systems Operational</span>
+              <span>All Systems Online</span>
             </div>
           </div>
 

@@ -67,7 +67,7 @@ export function HeartbeatStrip({
                       )}
                     />
                     <span>
-                      {isAnomaly ? "AI Anomaly Detected" : isUp ? "Operational" : isDown ? "Outage Detected" : "Unmonitored"}
+                      {isAnomaly ? "Slowdown Detected" : isUp ? "Online" : isDown ? "Down" : "Not checked"}
                     </span>
                   </div>
                   <div className="text-[10px] text-neutral-500 dark:text-neutral-400">
